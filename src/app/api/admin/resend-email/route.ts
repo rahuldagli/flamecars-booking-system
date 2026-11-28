@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { applicationStore } from '@/lib/serverStore';
-import { sendDriverRegistrationEmail, sendStaffNewDriverNotificationEmail, getAppBaseUrl } from '@/lib/mailgun';
+import { sendDriverRegistrationEmail, sendStaffNewDriverNotificationEmail, buildPortalEmailUrl } from '@/lib/mailgun';
 import { requireAdminAuth } from '@/lib/auth';
 
 export async function POST(req: Request) {
@@ -21,9 +21,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 });
     }
 
-    const baseUrl = getAppBaseUrl(req);
-    const previewUrl = `${baseUrl}/?ref=${encodeURIComponent(app.referenceNumber || app.id)}`;
-    const adminUrl = `${baseUrl}/admin`;
+    const previewUrl = buildPortalEmailUrl('driver', req, `/?ref=${encodeURIComponent(app.referenceNumber || app.id)}`);
+    const adminUrl = buildPortalEmailUrl('staff', req, `/?ref=${encodeURIComponent(app.referenceNumber || app.id)}`);
 
     if (target === 'admin') {
       const adminResult = await sendStaffNewDriverNotificationEmail(app, previewUrl, adminUrl);

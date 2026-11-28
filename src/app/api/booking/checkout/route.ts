@@ -233,7 +233,7 @@ export async function POST(req: NextRequest) {
       try {
         const [custRes, staffRes] = await Promise.allSettled([
           sendCustomerBookingConfirmationEmail(booking),
-          sendStaffBookingAlertEmail(booking),
+          sendStaffBookingAlertEmail(booking, req),
         ]);
         if (custRes.status === 'fulfilled' && custRes.value.success) {
           booking.customerEmailSent = true;

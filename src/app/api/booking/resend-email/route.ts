@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
     const [custRes, staffRes] = await Promise.allSettled([
       sendCustomerBookingConfirmationEmail(booking),
-      sendStaffBookingAlertEmail(booking),
+      sendStaffBookingAlertEmail(booking, req),
     ]);
 
     let customerResult = { success: false, message: 'Not attempted' };

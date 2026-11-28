@@ -44,6 +44,33 @@ export function getPortalBaseUrl(portal: 'bookings' | 'driver' | 'staff', req?: 
   return base;
 }
 
+export function buildPortalEmailUrl(
+  portal: 'bookings' | 'driver' | 'staff',
+  req?: Request,
+  pathWithQuery = ''
+): string {
+  const base = getAppBaseUrl(req);
+  const normalized = pathWithQuery.startsWith('/') || pathWithQuery === '' ? pathWithQuery : `/${pathWithQuery}`;
+
+  if (base.includes('flamecars.co.uk')) {
+    return `${PORTAL_PRODUCTION_ORIGINS[portal]}${normalized}`;
+  }
+
+  // Localhost / workers.dev fallback
+  if (portal === 'staff') {
+    if (!normalized || normalized === '/') return `${base}/admin`;
+    if (normalized.startsWith('/?')) return `${base}/admin${normalized.slice(1)}`;
+    return `${base}/admin${normalized}`;
+  }
+  if (portal === 'driver') {
+    if (!normalized || normalized === '/') return `${base}/driver`;
+    if (normalized.startsWith('/?')) return `${base}/driver${normalized.slice(1)}`;
+    return `${base}/driver${normalized}`;
+  }
+  if (!normalized || normalized === '/') return `${base}/book`;
+  return `${base}${normalized}`;
+}
+
 function toBase64(str: string): string {
   if (typeof btoa === 'function') {
     return btoa(str);
@@ -396,11 +423,11 @@ Flame Cars London • Compliance Operations
 export async function sendStaffNewDriverNotificationEmail(
   app: DriverApplication,
   previewUrl: string,
-  adminUrl?: string
+  adminUrl?: string,
+  req?: Request
 ): Promise<SendEmailResult> {
   const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'hello@flamecars.co.uk');
-  const staffOrigin = getPortalBaseUrl('staff');
-  const dashboardUrl = adminUrl || (staffOrigin.includes('staff.flamecars.co.uk') ? staffOrigin : `${staffOrigin}/admin`);
+  const dashboardUrl = adminUrl || buildPortalEmailUrl('staff', req);
 
   const subject = `🚨 New Driver Application: ${app.legalName} (${app.vrm || 'No VRM'}) [Ref: ${app.referenceNumber}]`;
 
@@ -831,8 +858,12 @@ Flame Cars London • Customer Dispatch Team
 /**
  * Dispatches an automated booking alert email to staff (hello@flamecars.co.uk).
  */
-export async function sendStaffBookingAlertEmail(booking: CustomerBooking): Promise<SendEmailResult> {
+export async function sendStaffBookingAlertEmail(
+  booking: CustomerBooking,
+  req?: Request
+): Promise<SendEmailResult> {
   const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'hello@flamecars.co.uk');
+  const staffDashboardUrl = buildPortalEmailUrl('staff', req);
   const subject = `🚗 New Customer Booking: ${booking.customerName} (£${booking.fare.toFixed(2)}) [Ref: ${booking.referenceNumber}]`;
 
   const htmlBody = `
@@ -868,7 +899,7 @@ export async function sendStaffBookingAlertEmail(booking: CustomerBooking): Prom
       </table>
 
       <div style="margin-top: 24px; text-align: center;">
-        <a href="${getPortalBaseUrl('staff').includes('staff.flamecars.co.uk') ? getPortalBaseUrl('staff') : `${getPortalBaseUrl('staff')}/admin`}" style="background: #ea580c; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
+        <a href="${staffDashboardUrl}" style="background: #ea580c; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
           View in Staff Operations Dashboard &rarr;
         </a>
       </div>
@@ -887,7 +918,7 @@ To: ${booking.destinationAddress}
 Vehicle: ${booking.vehicleName} (£${booking.fare.toFixed(2)})
 TBMS: ${booking.tbmsStatus} ${booking.tbmsJobReference || ''}
 
-Staff Dashboard: ${getPortalBaseUrl('staff').includes('staff.flamecars.co.uk') ? getPortalBaseUrl('staff') : `${getPortalBaseUrl('staff')}/admin`}
+Staff Dashboard: ${staffDashboardUrl}
 `.trim();
 
   return await sendMailgunMessage({

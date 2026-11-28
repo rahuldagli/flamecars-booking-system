@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     if (action === 'resend-email') {
       const [custRes, staffRes] = await Promise.allSettled([
         sendCustomerBookingConfirmationEmail(booking),
-        sendStaffBookingAlertEmail(booking),
+        sendStaffBookingAlertEmail(booking, req),
       ]);
 
       let emailSuccess = false;

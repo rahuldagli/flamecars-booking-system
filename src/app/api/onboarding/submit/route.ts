@@ -5,7 +5,7 @@ import { detectNameDiscrepancies } from '@/lib/nameCheck';
 import {
   sendDriverRegistrationEmail,
   sendStaffNewDriverNotificationEmail,
-  getAppBaseUrl,
+  buildPortalEmailUrl,
   SendEmailResult,
 } from '@/lib/mailgun';
 
@@ -91,10 +91,9 @@ export async function POST(req: Request) {
     // Save lightweight application to server store immediately (stripping oversized raw base64 data)
     let saved = await applicationStore.saveAsync(stripOversizedData(application));
 
-    // Compute preview & modify URL for driver email and admin dashboard URL
-    const baseUrl = getAppBaseUrl(req);
-    const previewUrl = `${baseUrl}/?ref=${encodeURIComponent(saved.referenceNumber)}`;
-    const adminUrl = `${baseUrl}/admin`;
+    // Compute preview & modify URL for driver subdomain and admin dashboard URL for staff subdomain
+    const previewUrl = buildPortalEmailUrl('driver', req, `/?ref=${encodeURIComponent(saved.referenceNumber)}`);
+    const adminUrl = buildPortalEmailUrl('staff', req, `/?ref=${encodeURIComponent(saved.referenceNumber)}`);
 
     // Dispatch email notifications via Mailgun
     let emailResult: SendEmailResult = { success: false, skipped: true, error: 'Not initiated' };
