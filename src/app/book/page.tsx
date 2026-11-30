@@ -23,6 +23,9 @@ export default function CustomerBookingPage() {
   const [destination, setDestination] = useState('');
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('09:00');
+  const [isReturn, setIsReturn] = useState(false);
+  const [returnDate, setReturnDate] = useState('');
+  const [returnTime, setReturnTime] = useState('14:00');
   const [passengers, setPassengers] = useState(2);
   const [luggage, setLuggage] = useState(2);
 
@@ -37,6 +40,7 @@ export default function CustomerBookingPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
+  const [returnFlightNumber, setReturnFlightNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [termsAgreed, setTermsAgreed] = useState(false);
 
@@ -79,6 +83,13 @@ export default function CustomerBookingPage() {
     const minStr = String(future.getMinutes()).padStart(2, '0');
     setPickupTime(`${hh}:${minStr}`);
 
+    // Default return date to +3 days
+    const retDefault = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const rY = retDefault.getFullYear();
+    const rM = String(retDefault.getMonth() + 1).padStart(2, '0');
+    const rD = String(retDefault.getDate()).padStart(2, '0');
+    setReturnDate(`${rY}-${rM}-${rD}`);
+
     // If cancelled from stripe
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('cancelled') === '1') {
@@ -116,6 +127,18 @@ export default function CustomerBookingPage() {
       return;
     }
 
+    if (isReturn) {
+      if (!returnDate || !returnTime) {
+        setQuoteError('Please select both return pickup date and time.');
+        return;
+      }
+      const retDateTime = new Date(`${returnDate}T${returnTime}:00`);
+      if (retDateTime <= selectedDateTime) {
+        setQuoteError('Return pickup date & time must be after your outbound pickup time.');
+        return;
+      }
+    }
+
     setIsQuoting(true);
 
     try {
@@ -129,6 +152,9 @@ export default function CustomerBookingPage() {
           pickupTime,
           passengers,
           luggage,
+          isReturn,
+          returnDate: isReturn ? returnDate : undefined,
+          returnTime: isReturn ? returnTime : undefined,
         }),
       });
 
@@ -221,6 +247,7 @@ export default function CustomerBookingPage() {
           customerPhone: customerPhone.trim(),
           customerEmail: customerEmail.trim(),
           flightNumber: flightNumber.trim() || undefined,
+          returnFlightNumber: quote.isReturn && returnFlightNumber.trim() ? returnFlightNumber.trim() : undefined,
           notes: notes.trim() || undefined,
           discountCode: appliedPromo?.code || undefined,
           isTestSubmission: isTest,
@@ -409,6 +436,53 @@ export default function CustomerBookingPage() {
             </p>
 
             <form onSubmit={handleGetQuote}>
+              {/* One-Way vs Return Journey Toggle */}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  background: '#f1f5f9',
+                  padding: '4px',
+                  borderRadius: '10px',
+                  marginBottom: '18px',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsReturn(false)}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: !isReturn ? '#ffffff' : 'transparent',
+                    color: !isReturn ? '#ed6b24' : '#64748b',
+                    boxShadow: !isReturn ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >
+                  ➡️ One-Way Transfer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReturn(true)}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: isReturn ? '#ffffff' : 'transparent',
+                    color: isReturn ? '#ed6b24' : '#64748b',
+                    boxShadow: isReturn ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >
+                  🔄 Return Journey (Round Trip)
+                </button>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '18px' }}>
                 {/* Pickup Address with UK Autocomplete */}
                 <div>
@@ -468,6 +542,32 @@ export default function CustomerBookingPage() {
                   onTimeChange={setPickupTime}
                   minAdvanceNoticeMinutes={45}
                 />
+
+                {/* Return Date & Time Picker when Return Journey is enabled */}
+                {isReturn && (
+                  <div
+                    style={{
+                      background: '#fffaf5',
+                      border: '1px solid #fed7aa',
+                      borderRadius: '12px',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#c2410c', marginBottom: '6px' }}>
+                      🔄 Return Journey Pickup Date &amp; Time
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>
+                      Return Route: <strong>{destination || 'Destination'}</strong> ➔ <strong>{pickup || 'Pickup'}</strong>
+                    </div>
+                    <DateTimePicker
+                      date={returnDate}
+                      time={returnTime}
+                      onDateChange={setReturnDate}
+                      onTimeChange={setReturnTime}
+                      minAdvanceNoticeMinutes={45}
+                    />
+                  </div>
+                )}
 
                 {/* Passengers & Bags */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -708,13 +808,18 @@ export default function CustomerBookingPage() {
                     </div>
 
                     {/* Price column */}
-                    <div style={{ textAlign: 'right', minWidth: '120px' }}>
+                    <div style={{ textAlign: 'right', minWidth: '140px' }}>
                       <div style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a' }}>
                         £{v.totalFare.toFixed(2)}
                       </div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>
-                        All-inclusive fixed fare
+                        {quote.isReturn ? 'Total Return Fixed Fare' : 'All-inclusive fixed fare'}
                       </div>
+                      {quote.isReturn && v.outboundFare !== undefined && v.returnFare !== undefined && (
+                        <div style={{ fontSize: '11px', color: '#c2410c', fontWeight: 600, marginTop: '2px' }}>
+                          Out: £{v.outboundFare.toFixed(2)} + Ret: £{v.returnFare.toFixed(2)}
+                        </div>
+                      )}
                       {quote.airportCharges > 0 ? (
                         <div style={{ fontSize: '11px', color: '#0284c7', marginTop: '2px' }}>
                           {quote.journeyType === 'AIRPORT_PICKUP'
@@ -746,7 +851,10 @@ export default function CustomerBookingPage() {
             >
               <div><strong>Pickup:</strong> {quote.pickupAddress}</div>
               <div><strong>Destination:</strong> {quote.destinationAddress}</div>
-              <div><strong>Scheduled Time:</strong> {quote.pickupDate} at {quote.pickupTime}</div>
+              <div><strong>Outbound Time:</strong> {quote.pickupDate} at {quote.pickupTime}</div>
+              {quote.isReturn && quote.returnDate && (
+                <div><strong>Return Pickup Time:</strong> {quote.returnDate} at {quote.returnTime} ({quote.destinationAddress} ➔ {quote.pickupAddress})</div>
+              )}
               <div><strong>Requirements:</strong> {passengers} Passengers · {luggage} Bags</div>
             </div>
 
@@ -868,7 +976,7 @@ export default function CustomerBookingPage() {
 
                 <div>
                   <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
-                    Flight Number (Airport arrivals — we track your landing)
+                    {quote.isReturn ? 'Outbound Flight Number (if airport arrival)' : 'Flight Number (Airport arrivals — we track your landing)'}
                   </label>
                   <input
                     type="text"
@@ -884,6 +992,27 @@ export default function CustomerBookingPage() {
                     }}
                   />
                 </div>
+
+                {quote.isReturn && (
+                  <div>
+                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                      Return Flight Number (for return airport pickup tracking)
+                    </label>
+                    <input
+                      type="text"
+                      value={returnFlightNumber}
+                      onChange={(e) => setReturnFlightNumber(e.target.value)}
+                      placeholder="e.g. BA 1479 (Optional)"
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '15px',
+                      }}
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
@@ -1032,11 +1161,19 @@ export default function CustomerBookingPage() {
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ color: '#64748b', fontSize: '14px' }}>Date &amp; Time:</span>
+                  <span style={{ color: '#64748b', fontSize: '14px' }}>{quote.isReturn ? 'Outbound Date & Time:' : 'Date & Time:'}</span>
                   <span style={{ color: '#0f172a', fontSize: '13px' }}>
                     {quote.pickupDate} at {quote.pickupTime}
                   </span>
                 </div>
+                {quote.isReturn && quote.returnDate && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span style={{ color: '#c2410c', fontSize: '14px', fontWeight: 600 }}>Return Date &amp; Time:</span>
+                    <span style={{ color: '#0f172a', fontSize: '13px', fontWeight: 600 }}>
+                      {quote.returnDate} at {quote.returnTime}
+                    </span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <span style={{ color: '#64748b', fontSize: '14px' }}>Distance:</span>
                   <span style={{ color: '#0f172a', fontSize: '13px' }}>{quote.distanceMiles} miles</span>

@@ -241,9 +241,61 @@ export async function getRouteDistanceAndDuration(
 }
 
 /**
- * Generate a verified server-side Quote following the Flame Cars Fare Calculation specification
+ * Generate a verified server-side Quote following the Flame Cars Fare Calculation specification.
+ * Supports both One-Way and Return (Round-Trip) journeys.
  */
 export async function generateBookingQuoteAsync(req: QuoteRequest): Promise<BookingQuote> {
+  const outbound = await calculateSingleLegQuoteAsync(req);
+
+  if (!req.isReturn || !req.returnDate || !req.returnTime) {
+    return outbound;
+  }
+
+  // Calculate return leg with swapped pickup/destination and return date/time
+  const returnLeg = await calculateSingleLegQuoteAsync({
+    pickupAddress: req.destinationAddress,
+    destinationAddress: req.pickupAddress,
+    pickupDate: req.returnDate,
+    pickupTime: req.returnTime,
+    passengers: req.passengers,
+    luggage: req.luggage,
+  });
+
+  const combinedVehicles: VehicleOption[] = outbound.vehicles.map((v) => {
+    const retV = returnLeg.vehicles.find((rv) => rv.id === v.id);
+    const outFare = v.totalFare;
+    const retFare = retV ? retV.totalFare : outFare;
+    const outPayout = v.driverPayout;
+    const retPayout = retV ? retV.driverPayout : outPayout;
+
+    return {
+      ...v,
+      outboundFare: outFare,
+      returnFare: retFare,
+      outboundDriverPayout: outPayout,
+      returnDriverPayout: retPayout,
+      totalFare: outFare + retFare,
+      driverPayout: Math.round((outPayout + retPayout) * 100) / 100,
+    };
+  });
+
+  return {
+    ...outbound,
+    isReturn: true,
+    returnDate: req.returnDate,
+    returnTime: req.returnTime,
+    returnDateTimeIso: `${req.returnDate}T${req.returnTime}:00`,
+    returnJourneyType: returnLeg.journeyType,
+    returnAirportCharges: returnLeg.airportCharges,
+    returnDistanceMiles: returnLeg.distanceMiles,
+    returnDurationMinutes: returnLeg.durationMinutes,
+    airportCharges: Math.round((outbound.airportCharges + returnLeg.airportCharges) * 100) / 100,
+    airportFee: Math.round((outbound.airportCharges + returnLeg.airportCharges) * 100) / 100,
+    vehicles: combinedVehicles,
+  };
+}
+
+async function calculateSingleLegQuoteAsync(req: QuoteRequest): Promise<BookingQuote> {
   const settings = getFareSettings();
   const rates = settings.rates;
 

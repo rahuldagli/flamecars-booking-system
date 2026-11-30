@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       customerEmail,
       customerPhone,
       flightNumber,
+      returnFlightNumber,
       notes,
       discountCode,
       isTestSubmission,
@@ -169,6 +170,13 @@ export async function POST(req: NextRequest) {
       pickupDate: quote.pickupDate,
       pickupTime: quote.pickupTime,
       pickupDateTimeIso: quote.pickupDateTimeIso,
+      isReturn: quote.isReturn,
+      returnDate: quote.returnDate,
+      returnTime: quote.returnTime,
+      returnDateTimeIso: quote.returnDateTimeIso,
+      returnFlightNumber: returnFlightNumber ? String(returnFlightNumber).trim() : undefined,
+      outboundFare: vehicle.outboundFare,
+      returnFare: vehicle.returnFare,
       passengers: quote.passengers,
       luggage: quote.luggage,
       vehicleCategory: vehicle.id,
@@ -219,6 +227,7 @@ export async function POST(req: NextRequest) {
         if (tbmsResult.success) {
           booking.tbmsStatus = 'SYNCED';
           booking.tbmsJobReference = tbmsResult.jobReference;
+          booking.tbmsReturnJobReference = tbmsResult.returnJobReference;
           booking.tbmsSyncedAt = nowIso;
         } else {
           booking.tbmsStatus = 'FAILED';

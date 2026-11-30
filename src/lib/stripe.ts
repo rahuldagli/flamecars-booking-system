@@ -61,11 +61,13 @@ export async function createStripeCheckoutSession(
   params.append('line_items[0][price_data][unit_amount]', String(unitAmount));
   params.append(
     'line_items[0][price_data][product_data][name]',
-    `Flame Cars Transfer — ${booking.vehicleName}`
+    `Flame Cars ${booking.isReturn ? 'Return Transfer' : 'Transfer'} — ${booking.vehicleName}`
   );
   params.append(
     'line_items[0][price_data][product_data][description]',
-    `${booking.pickupAddress} ➔ ${booking.destinationAddress} (${booking.pickupDate} at ${booking.pickupTime})`
+    booking.isReturn && booking.returnDate
+      ? `${booking.pickupAddress} ⇄ ${booking.destinationAddress} (Out: ${booking.pickupDate} ${booking.pickupTime} | Ret: ${booking.returnDate} ${booking.returnTime || ''})`
+      : `${booking.pickupAddress} ➔ ${booking.destinationAddress} (${booking.pickupDate} at ${booking.pickupTime})`
   );
   params.append('line_items[0][quantity]', '1');
 

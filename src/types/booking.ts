@@ -73,6 +73,10 @@ export interface VehicleOption {
   perMileRate: number;
   minFare: number;
   totalFare: number;
+  outboundFare?: number;
+  returnFare?: number;
+  outboundDriverPayout?: number;
+  returnDriverPayout?: number;
   tbmsCarTypeId: string;
   inclusions: string[];
 }
@@ -84,6 +88,9 @@ export interface QuoteRequest {
   pickupTime: string; // HH:mm
   passengers: number;
   luggage: number;
+  isReturn?: boolean;
+  returnDate?: string; // YYYY-MM-DD
+  returnTime?: string; // HH:mm
 }
 
 export interface BookingQuote {
@@ -93,6 +100,14 @@ export interface BookingQuote {
   pickupDate: string;
   pickupTime: string;
   pickupDateTimeIso: string;
+  isReturn?: boolean;
+  returnDate?: string;
+  returnTime?: string;
+  returnDateTimeIso?: string;
+  returnJourneyType?: JourneyType;
+  returnAirportCharges?: number;
+  returnDistanceMiles?: number;
+  returnDurationMinutes?: number;
   passengers: number;
   luggage: number;
   distanceMiles: number;
@@ -132,6 +147,13 @@ export interface CustomerBooking {
   pickupDate: string;
   pickupTime: string;
   pickupDateTimeIso: string;
+  isReturn?: boolean;
+  returnDate?: string;
+  returnTime?: string;
+  returnDateTimeIso?: string;
+  returnFlightNumber?: string;
+  outboundFare?: number;
+  returnFare?: number;
   passengers: number;
   luggage: number;
   distanceMiles: number;
@@ -187,6 +209,7 @@ export interface CustomerBooking {
   // TBMS Dispatch
   tbmsStatus: TbmsBookingStatus;
   tbmsJobReference?: string;
+  tbmsReturnJobReference?: string;
   tbmsCarTypeId?: string;
   tbmsSyncedAt?: string;
   tbmsError?: string;

@@ -301,7 +301,9 @@ export default function BookingConfirmationPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>DATE &amp; TIME</span>
+                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>
+                  {booking.isReturn ? 'OUTBOUND DATE & TIME' : 'DATE & TIME'}
+                </span>
                 <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.pickupDate} at {booking.pickupTime}</span>
               </div>
               <div>
@@ -309,6 +311,37 @@ export default function BookingConfirmationPage() {
                 <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.vehicleName}</span>
               </div>
             </div>
+
+            {booking.isReturn && booking.returnDate && (
+              <div
+                style={{
+                  background: '#fffaf5',
+                  border: '1px solid #fed7aa',
+                  borderRadius: '8px',
+                  padding: '12px',
+                }}
+              >
+                <span style={{ color: '#c2410c', display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                  🔄 RETURN JOURNEY
+                </span>
+                <div style={{ color: '#0f172a', fontWeight: 600 }}>
+                  {booking.returnDate} at {booking.returnTime}
+                </div>
+                <div style={{ color: '#475569', fontSize: '13px', marginTop: '2px' }}>
+                  {booking.destinationAddress} ➔ {booking.pickupAddress}
+                </div>
+                {booking.returnFlightNumber && (
+                  <div style={{ color: '#0284c7', fontSize: '13px', fontWeight: 600, marginTop: '4px' }}>
+                    Return Flight: {booking.returnFlightNumber}
+                  </div>
+                )}
+                {booking.tbmsReturnJobReference && (
+                  <div style={{ color: '#15803d', fontSize: '12px', fontWeight: 600, marginTop: '4px' }}>
+                    Return TBMS Job Ref: #{booking.tbmsReturnJobReference}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>

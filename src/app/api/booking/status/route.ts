@@ -70,6 +70,7 @@ export async function GET(req: NextRequest) {
             if (tbmsResult.success) {
               booking.tbmsStatus = 'SYNCED';
               booking.tbmsJobReference = tbmsResult.jobReference;
+              booking.tbmsReturnJobReference = tbmsResult.returnJobReference;
               booking.tbmsSyncedAt = new Date().toISOString();
               booking.tbmsError = undefined;
             } else {

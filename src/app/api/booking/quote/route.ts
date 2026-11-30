@@ -35,6 +35,9 @@ export async function POST(req: NextRequest) {
       pickupTime: body.pickupTime,
       passengers: Math.max(1, Math.min(8, Number(body.passengers) || 1)),
       luggage: Math.max(0, Math.min(10, Number(body.luggage) || 0)),
+      isReturn: Boolean(body.isReturn),
+      returnDate: body.isReturn && body.returnDate ? String(body.returnDate) : undefined,
+      returnTime: body.isReturn && body.returnTime ? String(body.returnTime) : undefined,
     };
 
     const quote = await generateBookingQuoteAsync(quoteReq);

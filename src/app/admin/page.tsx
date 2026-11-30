@@ -2733,6 +2733,11 @@ export default function AdminDashboardPage() {
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                             📅 {b.pickupDate} at {b.pickupTime}
                           </div>
+                          {b.isReturn && b.returnDate && (
+                            <div style={{ fontWeight: 600, color: '#c2410c', fontSize: '12px' }}>
+                              🔄 Return: {b.returnDate} at {b.returnTime}
+                            </div>
+                          )}
                           <div>
                             🚗 {b.vehicleName} · <strong>£{b.fare.toFixed(2)}</strong>
                           </div>
@@ -2882,6 +2887,13 @@ export default function AdminDashboardPage() {
                     <strong>Pickup:</strong> {selectedBooking.pickupAddress}<br />
                     <strong>Destination:</strong> {selectedBooking.destinationAddress}<br />
                     <strong>Date &amp; Time:</strong> {selectedBooking.pickupDate} at {selectedBooking.pickupTime}<br />
+                    {selectedBooking.isReturn && selectedBooking.returnDate && (
+                      <span style={{ color: '#c2410c' }}>
+                        <strong>🔄 Return Leg:</strong> {selectedBooking.returnDate} at {selectedBooking.returnTime}
+                        {selectedBooking.returnFlightNumber ? ` (Flight: ${selectedBooking.returnFlightNumber})` : ''}
+                        {selectedBooking.tbmsReturnJobReference ? ` • TBMS #${selectedBooking.tbmsReturnJobReference}` : ''}<br />
+                      </span>
+                    )}
                     <strong>Vehicle:</strong> {selectedBooking.vehicleName} (£{selectedBooking.fare.toFixed(2)})<br />
                     <strong>Road Distance:</strong> {selectedBooking.distanceMiles} miles
                   </div>

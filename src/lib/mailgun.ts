@@ -753,9 +753,17 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
       <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #334155;">
         <tbody>
           <tr>
-            <td style="padding: 8px 0; color: #64748b; width: 35%;">Pickup Date &amp; Time:</td>
+            <td style="padding: 8px 0; color: #64748b; width: 35%;">${booking.isReturn ? 'Outbound Date &amp; Time:' : 'Pickup Date &amp; Time:'}</td>
             <td style="padding: 8px 0; font-weight: 700; color: #0f172a;">${escapeHtml(booking.pickupDate)} at ${escapeHtml(booking.pickupTime)} (London Time)</td>
           </tr>
+          ${
+            booking.isReturn && booking.returnDate
+              ? `<tr>
+                  <td style="padding: 8px 0; color: #c2410c; font-weight: 700;">Return Date &amp; Time:</td>
+                  <td style="padding: 8px 0; font-weight: 700; color: #0f172a;">${escapeHtml(booking.returnDate)} at ${escapeHtml(booking.returnTime || '')} (${escapeHtml(booking.destinationAddress)} &rarr; ${escapeHtml(booking.pickupAddress)})</td>
+                </tr>`
+              : ''
+          }
           <tr>
             <td style="padding: 8px 0; color: #64748b;">Pickup Location:</td>
             <td style="padding: 8px 0; font-weight: 600;">${escapeHtml(booking.pickupAddress)}</td>
@@ -889,6 +897,7 @@ export async function sendStaffBookingAlertEmail(
         <tr><td style="color: #64748b; padding: 6px 0;">Phone:</td><td style="font-weight: 700;"><a href="tel:${escapeHtml(booking.customerPhone)}" style="color: #ea580c;">${escapeHtml(booking.customerPhone)}</a></td></tr>
         <tr><td style="color: #64748b; padding: 6px 0;">Email:</td><td><a href="mailto:${escapeHtml(booking.customerEmail)}" style="color: #ea580c;">${escapeHtml(booking.customerEmail)}</a></td></tr>
         <tr><td style="color: #64748b; padding: 6px 0;">Date / Time:</td><td style="font-weight: 700;">${escapeHtml(booking.pickupDate)} at ${escapeHtml(booking.pickupTime)}</td></tr>
+        ${booking.isReturn && booking.returnDate ? `<tr><td style="color: #c2410c; padding: 6px 0; font-weight: 700;">🔄 Return Leg:</td><td style="font-weight: 700;">${escapeHtml(booking.returnDate)} at ${escapeHtml(booking.returnTime || '')}${booking.returnFlightNumber ? ` (Flight: ${escapeHtml(booking.returnFlightNumber)})` : ''}</td></tr>` : ''}
         <tr><td style="color: #64748b; padding: 6px 0;">Pickup:</td><td style="font-weight: 600;">${escapeHtml(booking.pickupAddress)}</td></tr>
         <tr><td style="color: #64748b; padding: 6px 0;">Destination:</td><td style="font-weight: 600;">${escapeHtml(booking.destinationAddress)}</td></tr>
         <tr><td style="color: #64748b; padding: 6px 0;">Vehicle:</td><td style="font-weight: 700;">${escapeHtml(booking.vehicleName)}</td></tr>

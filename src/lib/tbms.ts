@@ -25,6 +25,7 @@ export interface TbmsSyncResult {
 export interface TbmsBookingSyncResult {
   success: boolean;
   jobReference?: string;
+  returnJobReference?: string;
   error?: string;
   rawResponse?: string;
 }
@@ -705,9 +706,62 @@ export async function syncCustomerBookingToTbms(booking: CustomerBooking): Promi
     const jobRef = parsedJson?.job_refrence || parsedJson?.job_reference || parsedJson?.id || parsedJson?.booking_id;
 
     if (!hasError && (jobRef || (parsedJson && parsedJson.status === 'success'))) {
+      let returnJobReference: string | undefined = parsedJson?.return_job_refrence
+        ? String(parsedJson.return_job_refrence)
+        : undefined;
+
+      // If this is a return journey, dispatch the return leg to TBMS as well
+      if (booking.isReturn && booking.returnDate && booking.returnTime && !returnJobReference) {
+        try {
+          let retFormattedDate = booking.returnDate;
+          if (booking.returnDate.includes('-')) {
+            const rParts = booking.returnDate.split('-');
+            if (rParts.length === 3 && rParts[0].length === 4) {
+              retFormattedDate = `${rParts[2]}-${rParts[1]}-${rParts[0]}`;
+            }
+          }
+          const retFare = booking.returnFare ?? Math.round((booking.fare / 2) * 100) / 100;
+          const retDescription = `Flame Cars Return Leg Ref: ${booking.referenceNumber}-RET (Outbound #${jobRef || 'N/A'}) | Paid via Stripe | Pax: ${booking.passengers}, Bags: ${booking.luggage}${booking.notes ? ` | Notes: ${booking.notes}` : ''}`;
+
+          const retParams = new URLSearchParams({
+            api_public_key: pubKey,
+            api_secret_key: secKey,
+            passenger_name: booking.customerName || 'Customer',
+            mobile_number: cleanMobile,
+            passenger_email: booking.customerEmail || '',
+            pickup_address: booking.destinationAddress,
+            dropoff_address: booking.pickupAddress,
+            booking_date: retFormattedDate,
+            booking_time: booking.returnTime,
+            total_fare: retFare.toFixed(2),
+            car_type: carType,
+            booking_type: 'Account',
+            flight_number: booking.returnFlightNumber || '',
+            job_description: retDescription,
+            notes: retDescription,
+            ref: `${booking.referenceNumber}-RET`,
+          });
+
+          const retRes = await fetch(`${bookingUrl}?${retParams.toString()}`, {
+            method: 'GET',
+            headers: { 'User-Agent': 'FlameCars-DispatchAdapter/1.0' },
+          });
+          const retText = await retRes.text();
+          console.log('[TBMS BOOKING ADAPTER - RETURN LEG] HTTP Status:', retRes.status, 'Body:', retText);
+          const retJson = JSON.parse(retText);
+          const retRef = retJson?.job_refrence || retJson?.job_reference || retJson?.id;
+          if (retRes.ok && retRef) {
+            returnJobReference = String(retRef);
+          }
+        } catch (retErr) {
+          console.warn('[TBMS BOOKING ADAPTER] Return leg sync error (non-fatal):', retErr);
+        }
+      }
+
       return {
         success: true,
         jobReference: String(jobRef || 'TBMS-ACCEPTED'),
+        returnJobReference,
         rawResponse: rawText,
       };
     }
