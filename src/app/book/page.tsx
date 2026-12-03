@@ -60,6 +60,8 @@ export default function CustomerBookingPage() {
   // Checkout State
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>('');
+  const [leadBookingRef, setLeadBookingRef] = useState<string | null>(null);
+  const [isAutoQuotingWp, setIsAutoQuotingWp] = useState(false);
 
   // Pre-fill date to today and default time to 90 mins ahead
   useEffect(() => {
@@ -94,6 +96,119 @@ export default function CustomerBookingPage() {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('cancelled') === '1') {
       setCheckoutError('Payment was cancelled. You can select a vehicle and try again.');
+    }
+
+    // Parse incoming WordPress Contact Form 7 / external prefill parameters
+    const wpPickup = (urlParams.get('pickup') || urlParams.get('pickuplocation') || '').trim();
+    const wpDest = (urlParams.get('destination') || urlParams.get('droplocation') || '').trim();
+    const wpName = (urlParams.get('name') || urlParams.get('your-name') || '').trim();
+    const wpPhone = (urlParams.get('phone') || '').trim();
+    const wpEmail = (urlParams.get('email') || urlParams.get('mailid') || '').trim();
+    const wpNotes = (urlParams.get('notes') || urlParams.get('journey-details') || '').trim();
+    const wpPax = Math.max(1, Math.min(8, Number(urlParams.get('passengers')) || 2));
+    const wpBags = Math.max(0, Math.min(10, Number(urlParams.get('luggage')) || 2));
+    const wpIsReturn = urlParams.get('isReturn') === '1' || urlParams.get('isReturn') === 'true';
+
+    // Helper to parse either separate date+time OR combined datetime string from walcf7-datetimepicker
+    const parseDateTimeInput = (rawDate: string | null, rawTime: string | null, rawCombined: string | null, fallbackDate: string, fallbackTime: string) => {
+      let d = fallbackDate;
+      let t = fallbackTime;
+      if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) d = rawDate.trim();
+      if (rawTime && /^\d{1,2}:\d{2}/.test(rawTime.trim())) t = rawTime.trim().slice(0, 5).padStart(5, '0');
+      if (rawCombined && rawCombined.trim()) {
+        const str = rawCombined.trim();
+        const isoMatch = str.match(/(\d{4}-\d{2}-\d{2})[T\s]+(\d{1,2}:\d{2})/);
+        const ukMatch = str.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{4})[T\s,]+(\d{1,2}:\d{2})/);
+        if (isoMatch) {
+          d = isoMatch[1];
+          t = isoMatch[2].padStart(5, '0');
+        } else if (ukMatch) {
+          d = `${ukMatch[3]}-${ukMatch[2]}-${ukMatch[1]}`;
+          t = ukMatch[4].padStart(5, '0');
+        }
+      }
+      return { d, t };
+    };
+
+    if (wpPickup && wpDest) {
+      const defaultDate = `${yyyy}-${mm}-${dd}`;
+      const defaultTime = `${hh}:${minStr}`;
+      const defaultRetDate = `${rY}-${rM}-${rD}`;
+
+      const outParsed = parseDateTimeInput(
+        urlParams.get('date') || urlParams.get('pickupDate'),
+        urlParams.get('time') || urlParams.get('pickupTime'),
+        urlParams.get('datetime') || urlParams.get('date-picker'),
+        defaultDate,
+        defaultTime
+      );
+      const retParsed = parseDateTimeInput(
+        urlParams.get('returnDate'),
+        urlParams.get('returnTime'),
+        urlParams.get('returnDatetime') || urlParams.get('return-date-picker'),
+        defaultRetDate,
+        '14:00'
+      );
+
+      setPickup(wpPickup);
+      setDestination(wpDest);
+      setPickupDate(outParsed.d);
+      setPickupTime(outParsed.t);
+      setPassengers(wpPax);
+      setLuggage(wpBags);
+      setIsReturn(wpIsReturn);
+      if (wpIsReturn) {
+        setReturnDate(retParsed.d);
+        setReturnTime(retParsed.t);
+      }
+      if (wpName) setCustomerName(wpName);
+      if (wpPhone) setCustomerPhone(wpPhone);
+      if (wpEmail) setCustomerEmail(wpEmail);
+      if (wpNotes) setNotes(wpNotes);
+
+      // Auto-calculate quote & jump directly to Step 2
+      setIsAutoQuotingWp(true);
+      fetch('/api/booking/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pickupAddress: wpPickup,
+          destinationAddress: wpDest,
+          pickupDate: outParsed.d,
+          pickupTime: outParsed.t,
+          passengers: wpPax,
+          luggage: wpBags,
+          isReturn: wpIsReturn,
+          returnDate: wpIsReturn ? retParsed.d : undefined,
+          returnTime: wpIsReturn ? retParsed.t : undefined,
+          customerName: wpName || undefined,
+          customerPhone: wpPhone || undefined,
+          customerEmail: wpEmail || undefined,
+          notes: wpNotes || undefined,
+          source: urlParams.get('from') || 'wordpress_cf7',
+        }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.success && data.quote) {
+            const newQuote: BookingQuote = data.quote;
+            setQuote(newQuote);
+            if (data.leadBookingRef) setLeadBookingRef(data.leadBookingRef);
+            const validVehicles = newQuote.vehicles.filter(
+              (v) => wpPax <= v.maxPassengers && wpBags <= v.maxLuggage
+            );
+            if (validVehicles.length > 0) setSelectedVehicle(validVehicles[0].id);
+            setStep(2);
+          } else {
+            setQuoteError(data.error || 'Could not auto-calculate quote from form details.');
+          }
+        })
+        .catch(() => {
+          setQuoteError('Network error calculating your quote. Please click Calculate Fixed Fare.');
+        })
+        .finally(() => {
+          setIsAutoQuotingWp(false);
+        });
     }
   }, []);
 
@@ -251,6 +366,7 @@ export default function CustomerBookingPage() {
           notes: notes.trim() || undefined,
           discountCode: appliedPromo?.code || undefined,
           isTestSubmission: isTest,
+          existingBookingRef: leadBookingRef || undefined,
         }),
       });
 
@@ -425,8 +541,21 @@ export default function CustomerBookingPage() {
           </div>
         </div>
 
+        {/* Auto-quoting loader when redirected from WordPress */}
+        {isAutoQuotingWp && (
+          <div style={{ textAlign: 'center', padding: '48px 20px' }}>
+            <div style={{ fontSize: '36px', marginBottom: '12px' }}>🚗</div>
+            <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: '0 0 8px' }}>
+              Calculating Your Fixed-Price Quote...
+            </h2>
+            <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>
+              Loading your journey details and checking live vehicle availability.
+            </p>
+          </div>
+        )}
+
         {/* ================= STEP 1: JOURNEY ================= */}
-        {step === 1 && (
+        {!isAutoQuotingWp && step === 1 && (
           <section>
             <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px', color: '#0f172a' }}>
               Where can we take you?
@@ -752,12 +881,12 @@ export default function CustomerBookingPage() {
                           {v.id === 'economy'
                             ? '🚗'
                             : v.id === 'estate'
-                            ? '🚙'
-                            : v.id === 'mpv'
-                            ? '🚐'
-                            : v.id === 'executive'
-                            ? '👑'
-                            : '✨'}
+                              ? '🚙'
+                              : v.id === 'mpv'
+                                ? '🚐'
+                                : v.id === 'executive'
+                                  ? '👑'
+                                  : '✨'}
                         </span>
                         <strong style={{ fontSize: '18px', color: '#0f172a' }}>{v.name}</strong>
                         {isSelected && !isOverCapacity && (

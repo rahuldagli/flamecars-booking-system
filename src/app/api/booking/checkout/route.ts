@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       notes,
       discountCode,
       isTestSubmission,
+      existingBookingRef,
     } = body || {};
 
     if (!quoteId || typeof quoteId !== 'string') {
@@ -115,8 +116,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const bookingId = generateSecureBookingId();
-    const referenceNumber = generateSecureBookingRef();
+    const existingLead =
+      existingBookingRef && typeof existingBookingRef === 'string'
+        ? await bookingStore.getAsync(existingBookingRef)
+        : undefined;
+    const reuseLead = existingLead && existingLead.paymentStatus === 'UNPAID';
+
+    const bookingId = reuseLead ? existingLead.id : generateSecureBookingId();
+    const referenceNumber = reuseLead ? existingLead.referenceNumber : generateSecureBookingRef();
     const nowIso = new Date().toISOString();
 
     // Calculate pricing and check for optional discount code

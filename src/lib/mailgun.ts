@@ -195,7 +195,7 @@ export async function sendMailgunMessage({
           let fallbackJson: any = null;
           try {
             fallbackJson = JSON.parse(fallbackText);
-          } catch {}
+          } catch { }
 
           if (fallbackRes.ok) {
             console.log(`[MAILGUN] Fallback email successfully dispatched to ${to}. Message ID:`, fallbackJson?.id);
@@ -289,11 +289,10 @@ export async function sendDriverRegistrationEmail(
         <div style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 26px; font-weight: 800; color: #ea580c; letter-spacing: 2px;">
           ${escapeHtml(app.referenceNumber)}
         </div>
-        ${
-          app.tbmsDriverId
-            ? `<div style="margin-top: 8px; font-size: 12px; color: #166534; font-weight: 600;">✓ Synced to TBMS Dispatch Engine (Driver ID: #${escapeHtml(app.tbmsDriverId)})</div>`
-            : ''
-        }
+        ${app.tbmsDriverId
+      ? `<div style="margin-top: 8px; font-size: 12px; color: #166534; font-weight: 600;">✓ Synced to TBMS Dispatch Engine (Driver ID: #${escapeHtml(app.tbmsDriverId)})</div>`
+      : ''
+    }
       </div>
 
       <!-- Action Button -->
@@ -451,11 +450,10 @@ export async function sendStaffNewDriverNotificationEmail(
         <tr>
           <td style="padding: 6px 0; color: #475569; font-size: 13px;">${escapeHtml(d.name)}</td>
           <td style="padding: 6px 0; text-align: right; font-size: 12px; font-weight: 700;">
-            ${
-              d.uploaded
-                ? '<span style="color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 12px;">✓ Uploaded</span>'
-                : '<span style="color: #991b1b; background: #fee2e2; padding: 2px 8px; border-radius: 12px;">✕ Missing</span>'
-            }
+            ${d.uploaded
+          ? '<span style="color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 12px;">✓ Uploaded</span>'
+          : '<span style="color: #991b1b; background: #fee2e2; padding: 2px 8px; border-radius: 12px;">✕ Missing</span>'
+        }
           </td>
         </tr>
       `
@@ -738,11 +736,10 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
         <div style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 26px; font-weight: 800; color: #ea580c; letter-spacing: 2px;">
           ${escapeHtml(booking.referenceNumber)}
         </div>
-        ${
-          booking.tbmsJobReference
-            ? `<div style="margin-top: 8px; font-size: 12px; color: #166534; font-weight: 600;">✓ TBMS Dispatch Job #${escapeHtml(booking.tbmsJobReference)}</div>`
-            : ''
-        }
+        ${booking.tbmsJobReference
+      ? `<div style="margin-top: 8px; font-size: 12px; color: #166534; font-weight: 600;">✓ TBMS Dispatch Job #${escapeHtml(booking.tbmsJobReference)}</div>`
+      : ''
+    }
       </div>
 
       <!-- Journey Summary Table -->
@@ -756,14 +753,13 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
             <td style="padding: 8px 0; color: #64748b; width: 35%;">${booking.isReturn ? 'Outbound Date &amp; Time:' : 'Pickup Date &amp; Time:'}</td>
             <td style="padding: 8px 0; font-weight: 700; color: #0f172a;">${escapeHtml(booking.pickupDate)} at ${escapeHtml(booking.pickupTime)} (London Time)</td>
           </tr>
-          ${
-            booking.isReturn && booking.returnDate
-              ? `<tr>
+          ${booking.isReturn && booking.returnDate
+      ? `<tr>
                   <td style="padding: 8px 0; color: #c2410c; font-weight: 700;">Return Date &amp; Time:</td>
                   <td style="padding: 8px 0; font-weight: 700; color: #0f172a;">${escapeHtml(booking.returnDate)} at ${escapeHtml(booking.returnTime || '')} (${escapeHtml(booking.destinationAddress)} &rarr; ${escapeHtml(booking.pickupAddress)})</td>
                 </tr>`
-              : ''
-          }
+      : ''
+    }
           <tr>
             <td style="padding: 8px 0; color: #64748b;">Pickup Location:</td>
             <td style="padding: 8px 0; font-weight: 600;">${escapeHtml(booking.pickupAddress)}</td>
@@ -780,14 +776,13 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
             <td style="padding: 8px 0; color: #64748b;">Passengers / Luggage:</td>
             <td style="padding: 8px 0; font-weight: 600;">${booking.passengers} Passenger${booking.passengers > 1 ? 's' : ''} &bull; ${booking.luggage} Large Bag${booking.luggage !== 1 ? 's' : ''}</td>
           </tr>
-          ${
-            booking.flightNumber
-              ? `<tr>
+          ${booking.flightNumber
+      ? `<tr>
                   <td style="padding: 8px 0; color: #64748b;">Flight Number:</td>
                   <td style="padding: 8px 0; font-weight: 700; color: #0f172a;">${escapeHtml(booking.flightNumber)}</td>
                 </tr>`
-              : ''
-          }
+      : ''
+    }
           <tr>
             <td style="padding: 8px 0; color: #64748b;">Total Fare Paid:</td>
             <td style="padding: 8px 0; font-weight: 800; font-size: 16px; color: #166534;">&pound;${booking.fare.toFixed(2)} GBP</td>
