@@ -26,7 +26,7 @@ const NON_SECRET_DEFAULTS: Record<string, string> = {
   TBMS_SECRET_KEY: decodeB64('VEJNUy1TRUMtMTU5NEI3MzFERDM5OTZFRTZDRDBENDREQzlCMTU5OEQ1QjY4'),
   TBMS_COMPANY_NAME: 'Flame Cars',
   STAFF_ADMIN_EMAIL: 'admin@flamecars.co.uk',
-  ADMIN_NOTIFICATION_EMAIL: 'hello@flamecars.co.uk',
+  ADMIN_NOTIFICATION_EMAIL: 'support@flamecars.co.uk',
   MAILGUN_API_KEY: decodeB64('YWEwMzc0NjYyYzU2Y2RkNDEyYzcyNjAzNTAxMjM3ZGUtNGU2ODYwNjQtODU5OTYzZWY='),
   MAILGUN_DOMAIN: 'mail.uk-ilr.co.uk',
   MAILGUN_HOST: 'https://api.eu.mailgun.net',

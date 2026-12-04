@@ -23,7 +23,7 @@
     "OPENROUTER_MODEL": "google/gemini-2.5-flash",
     "TBMS_BASE_URL": "https://tbmslive.org/api",
     "TBMS_PUBLIC_KEY": "TBMS-PUB-14D2D2C9B1E1C283E8A995B9",
-    "ADMIN_NOTIFICATION_EMAIL": "hello@flamecars.co.uk",
+    "ADMIN_NOTIFICATION_EMAIL": "support@flamecars.co.uk",
     "NEXT_PUBLIC_APP_URL": "https://flamecars-booking-system.rahuldagli.workers.dev",
     "MAILGUN_HOST": "https://api.eu.mailgun.net",
     "MAILGUN_DOMAIN": "mail.uk-ilr.co.uk",

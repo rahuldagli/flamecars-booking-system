@@ -96,11 +96,13 @@ function escapeHtml(str: string): string {
  */
 export async function sendMailgunMessage({
   to,
+  bcc,
   subject,
   html,
   text,
 }: {
   to: string;
+  bcc?: string;
   subject: string;
   html: string;
   text: string;
@@ -136,6 +138,9 @@ export async function sendMailgunMessage({
     const formData = new URLSearchParams();
     formData.append('from', fromEmail);
     formData.append('to', to);
+    if (bcc && bcc.trim().toLowerCase() !== to.trim().toLowerCase()) {
+      formData.append('bcc', bcc.trim());
+    }
     formData.append('subject', subject);
     formData.append('text', text);
     formData.append('html', html);
@@ -178,6 +183,9 @@ export async function sendMailgunMessage({
         const fallbackForm = new URLSearchParams();
         fallbackForm.append('from', 'Flame Cars Compliance <onboarding@mail.uk-ilr.co.uk>');
         fallbackForm.append('to', to);
+        if (bcc && bcc.trim().toLowerCase() !== to.trim().toLowerCase()) {
+          fallbackForm.append('bcc', bcc.trim());
+        }
         fallbackForm.append('subject', subject);
         fallbackForm.append('text', text);
         fallbackForm.append('html', html);
@@ -402,13 +410,14 @@ WHAT HAPPENS NEXT:
 2. Audit of your Hire & Reward insurance policy.
 3. TBMS dispatch activation and shift login details.
 
-If you have any questions, contact our compliance desk at compliance@flamecars.co.uk.
+If you have any questions, contact our compliance desk at support@flamecars.co.uk.
 
 Flame Cars London • Compliance Operations
 `.trim();
 
   return await sendMailgunMessage({
     to: app.email,
+    bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
     subject,
     html: htmlBody,
     text: textBody,
@@ -416,7 +425,7 @@ Flame Cars London • Compliance Operations
 }
 
 /**
- * Dispatches an automated email notification via Mailgun to Admin staff (hello@flamecars.co.uk)
+ * Dispatches an automated email notification via Mailgun to Admin staff (support@flamecars.co.uk)
  * when a new driver application is submitted.
  */
 export async function sendStaffNewDriverNotificationEmail(
@@ -425,7 +434,7 @@ export async function sendStaffNewDriverNotificationEmail(
   adminUrl?: string,
   req?: Request
 ): Promise<SendEmailResult> {
-  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'hello@flamecars.co.uk');
+  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
   const dashboardUrl = adminUrl || buildPortalEmailUrl('staff', req);
 
   const subject = `🚨 New Driver Application: ${app.legalName} (${app.vrm || 'No VRM'}) [Ref: ${app.referenceNumber}]`;
@@ -802,7 +811,7 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
 
       <!-- Support / Contact -->
       <p style="font-size: 13px; color: #64748b; margin: 20px 0 0 0;">
-        Need to amend your booking or speak with dispatch? Call us 24/7 on <strong style="color: #0f172a;">020 3400 8257</strong> or email <strong style="color: #0f172a;">hello@flamecars.co.uk</strong> quoting your reference <strong>${escapeHtml(booking.referenceNumber)}</strong>.
+        Need to amend your booking or speak with dispatch? Call us 24/7 on <strong style="color: #0f172a;">020 3400 8257</strong> or email <strong style="color: #0f172a;">support@flamecars.co.uk</strong> quoting your reference <strong>${escapeHtml(booking.referenceNumber)}</strong>.
       </p>
     </div>
 
@@ -845,13 +854,14 @@ DISPATCH & WAITING TIME:
 - Other Pickups: 15 minutes free waiting time included.
 - Your driver will text you upon arrival.
 
-Questions? Call our 24/7 dispatch desk on 020 3400 8257 or email hello@flamecars.co.uk.
+Questions? Call our 24/7 dispatch desk on 020 3400 8257 or email support@flamecars.co.uk.
 
 Flame Cars London • Customer Dispatch Team
 `.trim();
 
   return await sendMailgunMessage({
     to: booking.customerEmail,
+    bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
     subject,
     html: htmlBody,
     text: textBody,
@@ -859,13 +869,13 @@ Flame Cars London • Customer Dispatch Team
 }
 
 /**
- * Dispatches an automated booking alert email to staff (hello@flamecars.co.uk).
+ * Dispatches an automated booking alert email to staff (support@flamecars.co.uk).
  */
 export async function sendStaffBookingAlertEmail(
   booking: CustomerBooking,
   req?: Request
 ): Promise<SendEmailResult> {
-  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'hello@flamecars.co.uk');
+  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
   const staffDashboardUrl = buildPortalEmailUrl('staff', req);
   const subject = `🚗 New Customer Booking: ${booking.customerName} (£${booking.fare.toFixed(2)}) [Ref: ${booking.referenceNumber}]`;
 
