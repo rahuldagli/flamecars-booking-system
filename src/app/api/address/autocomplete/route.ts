@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEnv } from '@/lib/env';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 // Curated London & UK Airports / Major Transport Hubs for instantaneous top matching
 const CURATED_UK_HUBS = [
   { name: 'London Heathrow Airport (LHR) - Terminal 2 & 3', keywords: ['heathrow', 'lhr', 'terminal 2', 'terminal 3'] },
@@ -28,7 +38,7 @@ export async function GET(req: NextRequest) {
   const q = (searchParams.get('q') || '').trim();
 
   if (q.length < 2) {
-    return NextResponse.json({ success: true, suggestions: [] });
+    return NextResponse.json({ success: true, suggestions: [] }, { headers: CORS_HEADERS });
   }
 
   const queryLower = q.toLowerCase();
@@ -64,7 +74,7 @@ export async function GET(req: NextRequest) {
               if (suggestions.length >= 7) break;
             }
           }
-          return NextResponse.json({ success: true, suggestions, source: 'google' });
+          return NextResponse.json({ success: true, suggestions, source: 'google' }, { headers: CORS_HEADERS });
         }
       }
     } catch (googleErr) {
@@ -126,9 +136,12 @@ export async function GET(req: NextRequest) {
     console.warn('[AUTOCOMPLETE] Photon UK fetch error:', err);
   }
 
-  return NextResponse.json({
-    success: true,
-    suggestions: suggestions.slice(0, 7),
-    source: googleKey ? 'google-fallback' : 'photon-uk',
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      suggestions: suggestions.slice(0, 7),
+      source: googleKey ? 'google-fallback' : 'photon-uk',
+    },
+    { headers: CORS_HEADERS }
+  );
 }
