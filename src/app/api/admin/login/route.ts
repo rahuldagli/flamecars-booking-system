@@ -4,7 +4,7 @@ import { signStaffToken } from '@/lib/auth';
 
 export async function POST(req: Request) {
   try {
-    const expectedEmail = (await getAsyncEnv('STAFF_ADMIN_EMAIL', 'admin@flamecars.co.uk')).toLowerCase();
+    const expectedEmail = (await getAsyncEnv('STAFF_ADMIN_EMAIL', 'support@flamecars.co.uk')).toLowerCase();
     const expectedPassword = await getAsyncEnv('STAFF_ADMIN_PASSWORD');
 
     if (!expectedPassword) {

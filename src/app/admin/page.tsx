@@ -1303,7 +1303,7 @@ export default function AdminDashboardPage() {
               </label>
               <input
                 type="email"
-                placeholder="admin@flamecars.co.uk"
+                placeholder="support@flamecars.co.uk"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 autoComplete="email"
@@ -1368,7 +1368,7 @@ export default function AdminDashboardPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
           <span>👤</span>
           <span>
-            Signed in as: <strong style={{ color: 'var(--text-primary)' }}>{currentUser?.email || 'admin@flamecars.co.uk'}</strong>
+            Signed in as: <strong style={{ color: 'var(--text-primary)' }}>{currentUser?.email || 'support@flamecars.co.uk'}</strong>
           </span>
           <span className="badge badge-approved" style={{ fontSize: '10px', padding: '2px 8px' }}>
             {currentUser?.role || 'SUPER_ADMIN'}
