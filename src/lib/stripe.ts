@@ -91,9 +91,16 @@ export async function createStripeCheckoutSession(
     const data = await res.json();
     if (!res.ok) {
       console.error('[STRIPE] Checkout Session Error:', data);
+      const rawMsg = String(data.error?.message || '');
+      const isKeyError =
+        rawMsg.toLowerCase().includes('invalid api key') ||
+        rawMsg.includes('sk_test_') ||
+        rawMsg.includes('sk_live_');
       return {
         success: false,
-        error: data.error?.message || 'Failed to create Stripe payment session',
+        error: isKeyError
+          ? 'Card payment gateway is currently in test configuration or requires a refreshed Stripe key. Please contact support@flamecars.co.uk or use Test Booking.'
+          : rawMsg || 'Failed to create Stripe payment session',
       };
     }
 

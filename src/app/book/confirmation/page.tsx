@@ -349,7 +349,9 @@ export default function BookingConfirmationPage() {
                 <span style={{ color: '#0f172a' }}>{booking.passengers} Passengers · {booking.luggage} Bags</span>
               </div>
               <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>TOTAL AMOUNT PAID</span>
+                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>
+                  {booking.paymentMethod === 'TEST_BYPASS' ? 'TEST BOOKING FARE (NOT CHARGED)' : 'TOTAL AMOUNT PAID'}
+                </span>
                 <span style={{ color: '#ed6b24', fontWeight: 800, fontSize: '16px' }}>£{booking.fare.toFixed(2)}</span>
               </div>
             </div>

@@ -6,6 +6,7 @@ import { getEnv } from '@/lib/env';
 import { validateAndCalculateDiscount, recordDiscountUsage } from '@/lib/fareConfig';
 import { syncCustomerBookingToTbms } from '@/lib/tbms';
 import { sendCustomerBookingConfirmationEmail, sendStaffBookingAlertEmail } from '@/lib/mailgun';
+import { QuoteValidationError, validateJourneyTiming } from '@/lib/pricing';
 
 function resolveBaseUrl(req: NextRequest): string {
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
@@ -57,7 +58,27 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           error:
-            'Pickups are strictly inside Greater London or the 5 London airports (Heathrow, Gatwick, Stansted, Luton, City). Please contact dispatch.',
+            'Pickups are strictly inside Greater London or the 6 London airports (Heathrow, Gatwick, Stansted, Luton, London City, Southend). Please contact dispatch.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Re-validate dates, times, lead time, and return-after-outbound on checkout
+    try {
+      validateJourneyTiming(
+        quote.pickupDate,
+        quote.pickupTime,
+        quote.isReturn,
+        quote.returnDate,
+        quote.returnTime,
+        quote.durationMinutes
+      );
+    } catch (timingErr: any) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: timingErr instanceof QuoteValidationError ? timingErr.message : 'Invalid journey date or time.',
         },
         { status: 400 }
       );

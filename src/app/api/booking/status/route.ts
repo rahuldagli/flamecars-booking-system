@@ -3,6 +3,64 @@ import { bookingStore } from '@/lib/bookingStore';
 import { verifyStripeSession } from '@/lib/stripe';
 import { syncCustomerBookingToTbms } from '@/lib/tbms';
 import { sendCustomerBookingConfirmationEmail, sendStaffBookingAlertEmail } from '@/lib/mailgun';
+import { CustomerBooking } from '@/types/booking';
+
+function maskEmail(email?: string): string {
+  if (!email || !email.includes('@')) return '';
+  const [local, domain] = email.split('@');
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function maskPhone(phone?: string): string {
+  if (!phone) return '';
+  const clean = phone.trim();
+  if (clean.length <= 4) return '****';
+  return `${'*'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
+}
+
+function sanitizeBookingForPublic(b: CustomerBooking) {
+  return {
+    id: b.id,
+    referenceNumber: b.referenceNumber,
+    bookingStatus: b.bookingStatus,
+    paymentStatus: b.paymentStatus,
+    paymentMethod: b.paymentMethod,
+    pickupAddress: b.pickupAddress,
+    destinationAddress: b.destinationAddress,
+    pickupDate: b.pickupDate,
+    pickupTime: b.pickupTime,
+    pickupDateTimeIso: b.pickupDateTimeIso,
+    isReturn: b.isReturn,
+    returnDate: b.returnDate,
+    returnTime: b.returnTime,
+    returnDateTimeIso: b.returnDateTimeIso,
+    returnFlightNumber: b.returnFlightNumber,
+    outboundFare: b.outboundFare,
+    returnFare: b.returnFare,
+    passengers: b.passengers,
+    luggage: b.luggage,
+    distanceMiles: b.distanceMiles,
+    durationMinutes: b.durationMinutes,
+    journeyType: b.journeyType,
+    vehicleCategory: b.vehicleCategory,
+    vehicleName: b.vehicleName,
+    fare: b.fare,
+    originalFare: b.originalFare,
+    discountCode: b.discountCode,
+    discountAmount: b.discountAmount,
+    customerName: b.customerName,
+    customerEmail: maskEmail(b.customerEmail),
+    customerPhone: maskPhone(b.customerPhone),
+    flightNumber: b.flightNumber,
+    notes: b.notes,
+    tbmsStatus: b.tbmsStatus,
+    tbmsJobReference: b.tbmsJobReference,
+    tbmsReturnJobReference: b.tbmsReturnJobReference,
+    createdAt: b.createdAt,
+    updatedAt: b.updatedAt,
+  };
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -47,7 +105,7 @@ export async function GET(req: NextRequest) {
       }
       return NextResponse.json({
         success: true,
-        booking,
+        booking: sanitizeBookingForPublic(booking),
       });
     }
 
@@ -103,7 +161,7 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
           success: true,
-          booking,
+          booking: sanitizeBookingForPublic(booking),
           justConfirmed: true,
         });
       }
@@ -111,7 +169,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      booking,
+      booking: sanitizeBookingForPublic(booking),
     });
   } catch (err: any) {
     console.error('[API /booking/status] Error:', err);

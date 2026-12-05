@@ -4,6 +4,109 @@ import { getEnv } from '@/lib/env';
 
 export { APPROVED_AIRPORTS } from '@/lib/fareConfig';
 
+export class QuoteValidationError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = 'QuoteValidationError';
+    this.status = status;
+  }
+}
+
+function matchesKeyword(cleanText: string, keyword: string): boolean {
+  const k = keyword.toLowerCase().trim();
+  if (!k) return false;
+  if (k.length <= 4) {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(cleanText);
+  }
+  return cleanText.includes(k);
+}
+
+const NON_UK_INDICATORS = [
+  'france', 'paris', 'germany', 'berlin', 'munich', 'frankfurt', 'spain', 'madrid', 'barcelona',
+  'italy', 'rome', 'milan', 'netherlands', 'amsterdam', 'belgium', 'brussels', 'switzerland',
+  'zurich', 'geneva', 'austria', 'vienna', 'portugal', 'lisbon', 'dublin', 'ireland',
+  'usa', 'united states', 'new york', 'los angeles', 'chicago', 'canada', 'toronto',
+  'australia', 'sydney', 'melbourne', 'dubai', 'uae', 'abu dhabi', 'india', 'mumbai', 'delhi',
+  'tokyo', 'japan', 'china', 'beijing', 'singapore',
+];
+
+export function parseStrictDateTime(dateStr: string, timeStr: string): Date | null {
+  if (!dateStr || !timeStr) return null;
+  const dMatch = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const tMatch = timeStr.trim().match(/^(\d{2}):(\d{2})$/);
+  if (!dMatch || !tMatch) return null;
+
+  const year = Number(dMatch[1]);
+  const month = Number(dMatch[2]);
+  const day = Number(dMatch[3]);
+  const hour = Number(tMatch[1]);
+  const minute = Number(tMatch[2]);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null;
+  }
+
+  const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day ||
+    dt.getHours() !== hour ||
+    dt.getMinutes() !== minute
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+export function validateJourneyTiming(
+  pickupDate: string,
+  pickupTime: string,
+  isReturn?: boolean,
+  returnDate?: string,
+  returnTime?: string,
+  outboundDurationMinutes?: number
+): { pickupDateTime: Date; returnDateTime?: Date } {
+  const pickupDt = parseStrictDateTime(pickupDate, pickupTime);
+  if (!pickupDt) {
+    throw new QuoteValidationError('Please enter a valid pickup date (YYYY-MM-DD) and time (HH:mm).');
+  }
+
+  const minLeadMs = 25 * 60 * 1000;
+  if (pickupDt.getTime() < Date.now() + minLeadMs) {
+    throw new QuoteValidationError('Pickup date and time must be at least 30 minutes in the future.');
+  }
+
+  if (isReturn) {
+    if (!returnDate || !returnTime) {
+      throw new QuoteValidationError('Please provide both return pickup date and time for a return journey.');
+    }
+    const returnDt = parseStrictDateTime(returnDate, returnTime);
+    if (!returnDt) {
+      throw new QuoteValidationError('Please enter a valid return pickup date (YYYY-MM-DD) and time (HH:mm).');
+    }
+    if (returnDt.getTime() <= pickupDt.getTime()) {
+      throw new QuoteValidationError('Return pickup date & time must be after your outbound departure time.');
+    }
+    if (outboundDurationMinutes && outboundDurationMinutes > 0) {
+      const estimatedArrivalMs = pickupDt.getTime() + outboundDurationMinutes * 60 * 1000;
+      if (returnDt.getTime() < estimatedArrivalMs) {
+        const arr = new Date(estimatedArrivalMs);
+        const hh = String(arr.getHours()).padStart(2, '0');
+        const mm = String(arr.getMinutes()).padStart(2, '0');
+        throw new QuoteValidationError(
+          `Return pickup (${returnTime}) cannot be before your outbound journey arrives (est. ${outboundDurationMinutes} mins, arriving ~${hh}:${mm}).`
+        );
+      }
+    }
+    return { pickupDateTime: pickupDt, returnDateTime: returnDt };
+  }
+
+  return { pickupDateTime: pickupDt };
+}
+
 // Greater London Postcode Area Prefixes for Geofencing
 const GREATER_LONDON_POSTCODE_PREFIXES = [
   'E', 'EC', 'N', 'NW', 'SE', 'SW', 'W', 'WC',
@@ -18,7 +121,7 @@ export function detectAirport(address: string): AirportFareConfig | null {
   const settings = getFareSettings();
 
   for (const ap of Object.values(settings.airports)) {
-    if (ap.keywords.some((k) => clean.includes(k))) {
+    if (ap.keywords.some((k) => matchesKeyword(clean, k))) {
       return ap;
     }
   }
@@ -87,9 +190,9 @@ function resolveApproxCoordinates(address: string): { lat: number; lng: number }
     return { lat: ap.lat, lng: ap.lng };
   }
 
-  // Check reference hubs
+  // Check reference hubs with word boundaries
   for (const hub of REFERENCE_HUBS) {
-    if (hub.keywords.some((k) => clean.includes(k))) {
+    if (hub.keywords.some((k) => matchesKeyword(clean, k))) {
       return { lat: hub.lat, lng: hub.lng };
     }
   }
@@ -193,15 +296,120 @@ export function estimateRoadDistanceAndDuration(
   return { miles: roadMiles, minutes };
 }
 
+function haversineMiles(p: { lat: number; lng: number }, d: { lat: number; lng: number }): number {
+  const R = 3958.8;
+  const dLat = ((d.lat - p.lat) * Math.PI) / 180;
+  const dLng = ((d.lng - p.lng) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((p.lat * Math.PI) / 180) *
+      Math.cos((d.lat * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+/**
+ * Resolves and validates a UK address to real coordinates.
+ * Rejects non-UK destinations (e.g. Paris, France) and unrecognisable gibberish.
+ */
+async function geocodeUkAddress(address: string): Promise<{ lat: number; lng: number; verified: boolean }> {
+  const clean = address.toLowerCase().trim();
+  if (clean.length < 2) {
+    throw new QuoteValidationError(`Please enter a valid UK address instead of "${address}".`);
+  }
+
+  // 1. Approved London airports
+  const ap = detectAirport(address);
+  if (ap) {
+    return { lat: ap.lat, lng: ap.lng, verified: true };
+  }
+
+  // 2. Reject explicit non-UK country/foreign city names (unless UK postcode or "united kingdom" / "london" present)
+  const hasUkPostcode = /\b([a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2})\b/i.test(clean);
+  const hasUkHint = hasUkPostcode || /\b(united kingdom|england|scotland|wales|london)\b/i.test(clean);
+  if (!hasUkHint && NON_UK_INDICATORS.some((ind) => matchesKeyword(clean, ind))) {
+    throw new QuoteValidationError(
+      `We only operate transfers within the United Kingdom. "${address}" appears to be outside the UK.`
+    );
+  }
+
+  // 3. Official UK Postcode lookup via postcodes.io if a full UK postcode is present
+  if (hasUkPostcode) {
+    const pcMatch = clean.match(/\b([a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2})\b/i);
+    if (pcMatch) {
+      const compactPc = pcMatch[1].replace(/\s+/g, '');
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 2000);
+        const pcRes = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(compactPc)}`, {
+          signal: controller.signal,
+        });
+        clearTimeout(tid);
+        if (pcRes.ok) {
+          const pcData = await pcRes.json();
+          if (pcData?.status === 200 && pcData?.result?.latitude && pcData?.result?.longitude) {
+            return { lat: pcData.result.latitude, lng: pcData.result.longitude, verified: true };
+          }
+        }
+      } catch {}
+    }
+  }
+
+  // 4. Photon OpenStreetMap UK Geocoding
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 2500);
+    const photonRes = await fetch(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(address)}&countrycode=gb&limit=2`,
+      {
+        signal: controller.signal,
+        headers: { Accept: 'application/json', 'User-Agent': 'FlameCars-Geocoder/1.0' },
+      }
+    );
+    clearTimeout(tid);
+    if (photonRes.ok) {
+      const pData = await photonRes.json();
+      const feat = pData?.features?.[0];
+      if (feat?.geometry?.coordinates?.length >= 2) {
+        const [lng, lat] = feat.geometry.coordinates;
+        return { lat, lng, verified: true };
+      }
+    }
+  } catch {}
+
+  // 5. Fallback to curated UK Reference Hubs (word-boundary matched)
+  for (const hub of REFERENCE_HUBS) {
+    if (hub.keywords.some((k) => matchesKeyword(clean, k))) {
+      return { lat: hub.lat, lng: hub.lng, verified: true };
+    }
+  }
+
+  // 6. Fallback to London postcode area prefixes if clearly a London area
+  if (/\b(ha\d|wembley|harrow)\b/i.test(clean)) return { lat: 51.5806, lng: -0.3418, verified: true };
+  if (/\b(tw\d|richmond|twickenham|kingston)\b/i.test(clean)) return { lat: 51.4613, lng: -0.3037, verified: true };
+  if (/\b(e14|canary|docklands)\b/i.test(clean)) return { lat: 51.5054, lng: -0.0235, verified: true };
+  if (/\b(cr\d|croydon)\b/i.test(clean)) return { lat: 51.3762, lng: -0.0982, verified: true };
+
+  throw new QuoteValidationError(
+    `Could not verify "${address}" as a valid UK address. Please select an address from the dropdown suggestions or include a valid UK postcode.`
+  );
+}
+
 /**
  * Fetch route distance & duration using Google Maps Distance Matrix API if configured,
- * or fall back to traffic-aware routing estimator.
+ * or Photon UK Geocoding + OSRM real road routing, with traffic-aware Haversine fallback.
  */
 export async function getRouteDistanceAndDuration(
   origin: string,
   destination: string,
   departureDateTime?: Date
 ): Promise<{ miles: number; minutes: number; isGoogleRoute: boolean }> {
+  if (origin.trim().toLowerCase() === destination.trim().toLowerCase()) {
+    throw new QuoteValidationError('Pickup and destination locations cannot be the same.');
+  }
+
   const googleKey = getEnv('GOOGLE_MAPS_API_KEY') || getEnv('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY');
 
   if (googleKey && !googleKey.startsWith('your_') && googleKey.length > 15) {
@@ -228,16 +436,77 @@ export async function getRouteDistanceAndDuration(
           const miles = Math.round((meters / 1609.344) * 10) / 10;
           const minutes = Math.round(seconds / 60);
 
+          if (miles < 0.3) {
+            throw new QuoteValidationError('Pickup and destination locations cannot be the same.');
+          }
+
           return { miles, minutes, isGoogleRoute: true };
         }
       }
     } catch (err) {
-      console.warn('[ROUTING] Google Distance Matrix request failed, using traffic-aware model:', err);
+      if (err instanceof QuoteValidationError) throw err;
+      console.warn('[ROUTING] Google Distance Matrix request failed, using UK geocoder + OSRM:', err);
     }
   }
 
-  const estimated = estimateRoadDistanceAndDuration(origin, destination, departureDateTime);
-  return { ...estimated, isGoogleRoute: false };
+  // Resolve real UK coordinates for both origin & destination (throws QuoteValidationError if invalid/non-UK)
+  const [p, d] = await Promise.all([geocodeUkAddress(origin), geocodeUkAddress(destination)]);
+  const straightMiles = haversineMiles(p, d);
+
+  if (straightMiles < 0.25) {
+    throw new QuoteValidationError('Pickup and destination locations are too close or identical.');
+  }
+
+  // Try OSRM live UK road routing for accurate driving miles & duration
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 2500);
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${d.lng},${d.lat}?overview=false`;
+    const osrmRes = await fetch(osrmUrl, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'FlameCars-Router/1.0' },
+    });
+    clearTimeout(tid);
+    if (osrmRes.ok) {
+      const osrmData = await osrmRes.json();
+      const route = osrmData?.routes?.[0];
+      if (route && typeof route.distance === 'number' && typeof route.duration === 'number') {
+        const miles = Math.max(0.5, Math.round((route.distance / 1609.344) * 10) / 10);
+        let trafficMultiplier = 1.0;
+        if (departureDateTime) {
+          const hour = departureDateTime.getHours() + departureDateTime.getMinutes() / 60;
+          const isWeekend = departureDateTime.getDay() === 0 || departureDateTime.getDay() === 6;
+          if (!isWeekend && ((hour >= 7.0 && hour <= 9.5) || (hour >= 16.5 && hour <= 19.0))) {
+            trafficMultiplier = 1.25;
+          }
+        }
+        const minutes = Math.max(5, Math.round((route.duration / 60) * trafficMultiplier));
+        return { miles, minutes, isGoogleRoute: false };
+      }
+    }
+  } catch {
+    // Fall back to Haversine road-winding model
+  }
+
+  const roadMiles = Math.max(1.0, Math.round(straightMiles * 1.28 * 10) / 10);
+  let avgMph = 24;
+  if (roadMiles < 5) avgMph = 14;
+  else if (roadMiles < 15) avgMph = 20;
+  else if (roadMiles < 30) avgMph = 28;
+  else if (roadMiles < 60) avgMph = 38;
+  else avgMph = 50;
+
+  let trafficMultiplier = 1.0;
+  if (departureDateTime) {
+    const hour = departureDateTime.getHours() + departureDateTime.getMinutes() / 60;
+    const isWeekend = departureDateTime.getDay() === 0 || departureDateTime.getDay() === 6;
+    if (!isWeekend) {
+      if ((hour >= 7.0 && hour <= 9.5) || (hour >= 16.5 && hour <= 19.0)) trafficMultiplier = 1.35;
+      else if (hour >= 22.0 || hour < 6.0) trafficMultiplier = 0.85;
+    }
+  }
+  const minutes = Math.max(8, Math.round(((roadMiles / avgMph) * 60) * trafficMultiplier));
+  return { miles: roadMiles, minutes, isGoogleRoute: false };
 }
 
 /**

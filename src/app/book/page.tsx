@@ -62,6 +62,7 @@ export default function CustomerBookingPage() {
   const [checkoutError, setCheckoutError] = useState<string>('');
   const [leadBookingRef, setLeadBookingRef] = useState<string | null>(null);
   const [isAutoQuotingWp, setIsAutoQuotingWp] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
 
   // Pre-fill date to today and default time to 90 mins ahead
   useEffect(() => {
@@ -409,8 +410,8 @@ export default function CustomerBookingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: promoInput.trim().toUpperCase(),
+          quoteId: quote.quoteId,
           fare: vObj.totalFare,
-          driverPayout: vObj.driverPayout,
           airportCharges: quote.airportCharges,
           airportCode: quote.airportCode,
           vehicleCategory: vObj.id,
@@ -701,10 +702,11 @@ export default function CustomerBookingPage() {
                 {/* Passengers & Bags */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div>
-                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                    <label htmlFor="booking-passengers" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                       Passengers
                     </label>
                     <select
+                      id="booking-passengers"
                       value={passengers}
                       onChange={(e) => setPassengers(Number(e.target.value))}
                       style={{
@@ -716,19 +718,23 @@ export default function CustomerBookingPage() {
                         background: '#ffffff',
                       }}
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                         <option key={n} value={n}>
                           {n} {n === 1 ? 'Passenger' : 'Passengers'}
                         </option>
                       ))}
                     </select>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                      8+ passengers? Call <a href="tel:02034008257" style={{ color: '#ed6b24', fontWeight: 600 }}>020 3400 8257</a> for minibus/group quotes.
+                    </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                    <label htmlFor="booking-luggage" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                       Luggage (Large Cases)
                     </label>
                     <select
+                      id="booking-luggage"
                       value={luggage}
                       onChange={(e) => setLuggage(Number(e.target.value))}
                       style={{
@@ -987,6 +993,27 @@ export default function CustomerBookingPage() {
               <div><strong>Requirements:</strong> {passengers} Passengers · {luggage} Bags</div>
             </div>
 
+            {/* Over-capacity / Large Group Notice */}
+            {!quote.vehicles.some((v) => passengers <= v.maxPassengers && luggage <= v.maxLuggage) && (
+              <div
+                style={{
+                  marginBottom: '20px',
+                  padding: '16px',
+                  borderRadius: '10px',
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  color: '#92400e',
+                  fontSize: '13px',
+                  lineHeight: '1.6',
+                }}
+              >
+                <strong>⚠️ Larger Group or Excess Luggage ({passengers} Pax · {luggage} Bags):</strong>
+                <p style={{ margin: '6px 0 0' }}>
+                  Our largest single online vehicle (Executive V-Class) accommodates up to 7 passengers and 6 large bags. Please call our 24/7 dispatch desk on <a href="tel:02034008257" style={{ color: '#92400e', fontWeight: 700 }}>020 3400 8257</a> or email <a href="mailto:support@flamecars.co.uk" style={{ color: '#92400e', fontWeight: 700 }}>support@flamecars.co.uk</a> to arrange a minibus or multi-vehicle booking.
+                </p>
+              </div>
+            )}
+
             {/* Buttons */}
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
               <button
@@ -1008,7 +1035,10 @@ export default function CustomerBookingPage() {
 
               <button
                 type="button"
-                disabled={!quote.isOriginEligible}
+                disabled={
+                  !quote.isOriginEligible ||
+                  !quote.vehicles.some((v) => passengers <= v.maxPassengers && luggage <= v.maxLuggage)
+                }
                 onClick={handleProceedToDetails}
                 style={{
                   background: '#ed6b24',
@@ -1018,8 +1048,16 @@ export default function CustomerBookingPage() {
                   border: 'none',
                   fontWeight: 700,
                   fontSize: '15px',
-                  cursor: !quote.isOriginEligible ? 'not-allowed' : 'pointer',
-                  opacity: !quote.isOriginEligible ? 0.5 : 1,
+                  cursor:
+                    !quote.isOriginEligible ||
+                    !quote.vehicles.some((v) => passengers <= v.maxPassengers && luggage <= v.maxLuggage)
+                      ? 'not-allowed'
+                      : 'pointer',
+                  opacity:
+                    !quote.isOriginEligible ||
+                    !quote.vehicles.some((v) => passengers <= v.maxPassengers && luggage <= v.maxLuggage)
+                      ? 0.5
+                      : 1,
                   boxShadow: '0 4px 12px rgba(237, 107, 36, 0.25)',
                 }}
               >
@@ -1043,10 +1081,11 @@ export default function CustomerBookingPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div>
-                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                    <label htmlFor="customer-name" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                       Passenger Full Name <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <input
+                      id="customer-name"
                       type="text"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
@@ -1063,11 +1102,14 @@ export default function CustomerBookingPage() {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                    <label htmlFor="customer-phone" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                       Mobile Phone Number <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <input
+                      id="customer-phone"
                       type="tel"
+                      pattern="[0-9+\s\-()]{7,20}"
+                      title="Please enter a valid UK or international phone number (digits only)"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="e.g. 07700 900123"
@@ -1084,10 +1126,11 @@ export default function CustomerBookingPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                  <label htmlFor="customer-email" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                     Email Address (for Booking Receipt &amp; Driver Updates) <span style={{ color: '#ef4444' }}>*</span>
                   </label>
                   <input
+                    id="customer-email"
                     type="email"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
@@ -1104,10 +1147,11 @@ export default function CustomerBookingPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                  <label htmlFor="flight-number" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                     {quote.isReturn ? 'Outbound Flight Number (if airport arrival)' : 'Flight Number (Airport arrivals — we track your landing)'}
                   </label>
                   <input
+                    id="flight-number"
                     type="text"
                     value={flightNumber}
                     onChange={(e) => setFlightNumber(e.target.value)}
@@ -1124,10 +1168,11 @@ export default function CustomerBookingPage() {
 
                 {quote.isReturn && (
                   <div>
-                    <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                    <label htmlFor="return-flight-number" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                       Return Flight Number (for return airport pickup tracking)
                     </label>
                     <input
+                      id="return-flight-number"
                       type="text"
                       value={returnFlightNumber}
                       onChange={(e) => setReturnFlightNumber(e.target.value)}
@@ -1144,10 +1189,11 @@ export default function CustomerBookingPage() {
                 )}
 
                 <div>
-                  <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
+                  <label htmlFor="driver-notes" style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>
                     Driver Instructions or Notes (Optional)
                   </label>
                   <textarea
+                    id="driver-notes"
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
@@ -1198,8 +1244,9 @@ export default function CustomerBookingPage() {
                 {!appliedPromo ? (
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
+                      id="promo-code-input"
                       type="text"
-                      placeholder="e.g. WELCOME10, FLAME5"
+                      placeholder="Enter promo code"
                       value={promoInput}
                       onChange={(e) => {
                         setPromoInput(e.target.value.toUpperCase());
@@ -1362,7 +1409,27 @@ export default function CustomerBookingPage() {
                     style={{ marginTop: '3px', width: 'auto' }}
                   />
                   <span>
-                    I agree to Flame Cars passenger booking terms, including 45 minutes complimentary airport waiting time, flight tracking, and 24-hour cancellation terms.
+                    I agree to Flame Cars{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setShowTermsModal(true);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        color: '#ed6b24',
+                        textDecoration: 'underline',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        fontSize: 'inherit',
+                      }}
+                    >
+                      Passenger Booking Terms
+                    </button>
+                    , including 45 minutes complimentary airport waiting time, flight tracking, and 24-hour cancellation terms.
                   </span>
                 </label>
               </div>
@@ -1463,6 +1530,73 @@ export default function CustomerBookingPage() {
           </section>
         )}
       </div>
+
+      {/* Passenger Booking Terms Modal */}
+      {showTermsModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '16px',
+          }}
+          onClick={() => setShowTermsModal(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '14px',
+              maxWidth: '560px',
+              width: '100%',
+              padding: '24px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.2)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
+                Flame Cars Passenger Booking Terms
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(false)}
+                style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748b' }}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.65 }}>
+              <p><strong>1. Airport Waiting Time &amp; Flight Monitoring:</strong> All airport pickups include 45 minutes complimentary waiting time from actual flight landing time. Standard pickups include 15 minutes complimentary wait.</p>
+              <p><strong>2. Fixed Fares:</strong> Quoted fares are fixed and include airport drop-off / parking allowances where applicable.</p>
+              <p><strong>3. Cancellations &amp; Amendments:</strong> Free cancellation or modification up to 24 hours before scheduled pickup. Contact our 24/7 dispatch desk on <strong>020 3400 8257</strong> or <strong>support@flamecars.co.uk</strong>.</p>
+              <p><strong>4. Licensed Operator:</strong> Flame Cars operates under Transport for London (TfL) Private Hire regulations.</p>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(false)}
+                style={{
+                  background: '#ed6b24',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '9px 18px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

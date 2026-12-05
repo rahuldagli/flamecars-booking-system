@@ -105,10 +105,9 @@ export default function AddressAutocomplete({
       e.preventDefault();
       setSelectedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
     } else if (e.key === 'Enter') {
-      if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
-        e.preventDefault();
-        handleSelect(suggestions[selectedIndex]);
-      }
+      e.preventDefault();
+      const idx = selectedIndex >= 0 && selectedIndex < suggestions.length ? selectedIndex : 0;
+      handleSelect(suggestions[idx]);
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     }
