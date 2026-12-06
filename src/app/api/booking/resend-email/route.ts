@@ -2,10 +2,38 @@ import { NextRequest, NextResponse } from 'next/server';
 import { bookingStore } from '@/lib/bookingStore';
 import { sendCustomerBookingConfirmationEmail, sendStaffBookingAlertEmail } from '@/lib/mailgun';
 
+const resendRateLimit = new Map<string, { count: number; resetAt: number }>();
+
+function allowResend(ip: string): boolean {
+  const now = Date.now();
+  const entry = resendRateLimit.get(ip);
+  if (!entry || now > entry.resetAt) {
+    resendRateLimit.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 5) return false;
+  entry.count += 1;
+  return true;
+}
+
+function maskEmail(email?: string): string {
+  if (!email || !email.includes('@')) return '';
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, Math.min(2, local.length))}***@${domain}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'unknown';
+    if (!allowResend(ip)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many resend requests. Please wait a minute before trying again.' },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
-    const { ref, targetEmail } = body || {};
+    const { ref } = body || {};
 
     if (!ref || typeof ref !== 'string') {
       return NextResponse.json(
@@ -22,12 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Allow overriding recipient email for customer test
-    if (targetEmail && typeof targetEmail === 'string' && targetEmail.includes('@')) {
-      booking.customerEmail = targetEmail.trim();
-    }
-
-    console.log(`[RESEND EMAIL] Triggering resend for ref ${booking.referenceNumber} to ${booking.customerEmail}...`);
+    console.log(`[RESEND EMAIL] Triggering resend for ref ${booking.referenceNumber}...`);
 
     const [custRes, staffRes] = await Promise.allSettled([
       sendCustomerBookingConfirmationEmail(booking),
@@ -67,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: customerResult.success,
-      customerEmail: booking.customerEmail,
+      customerEmail: maskEmail(booking.customerEmail),
       customerResult,
       staffResult,
       bookingReference: booking.referenceNumber,

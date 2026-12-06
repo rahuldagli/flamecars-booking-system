@@ -10,7 +10,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing application data' }, { status: 400 });
     }
 
-    const saved = await applicationStore.saveAsync(stripOversizedData(application));
+    const sanitized = stripOversizedData(application);
+    const existing =
+      (sanitized.id ? await applicationStore.getAsync(sanitized.id) : undefined) ||
+      (sanitized.referenceNumber ? await applicationStore.getAsync(sanitized.referenceNumber) : undefined);
+
+    if (existing && existing.status !== 'DRAFT') {
+      // Preserve compliance/staff-controlled fields so drafts cannot escalate status or tamper TBMS IDs
+      sanitized.id = existing.id;
+      sanitized.referenceNumber = existing.referenceNumber;
+      sanitized.status = existing.status;
+      sanitized.tbmsDriverId = existing.tbmsDriverId;
+      sanitized.tbmsSyncStatus = existing.tbmsSyncStatus;
+      sanitized.submittedAt = existing.submittedAt;
+    } else {
+      sanitized.status = 'DRAFT';
+      sanitized.tbmsSyncStatus = 'NOT_SYNCED';
+      sanitized.tbmsDriverId = undefined;
+    }
+
+    const saved = await applicationStore.saveAsync(sanitized);
     return NextResponse.json({ success: true, application: saved });
   } catch (error) {
     console.error('Draft Save Error:', error);

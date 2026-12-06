@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateAndCalculateDiscount, DiscountValidationParams } from '@/lib/fareConfig';
+import { validateAndCalculateDiscount, DiscountValidationParams, ensureFareConfigLoadedAsync } from '@/lib/fareConfig';
 import { bookingStore } from '@/lib/bookingStore';
 
 const promoRateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -43,6 +43,8 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    await ensureFareConfigLoadedAsync();
 
     // Prefer authoritative server-side quote pricing if quoteId is supplied
     let serverFare = Number(fare) || 0;

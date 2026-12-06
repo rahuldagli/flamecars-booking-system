@@ -3,7 +3,7 @@ import { bookingStore, generateSecureBookingId, generateSecureBookingRef } from 
 import { createStripeCheckoutSession } from '@/lib/stripe';
 import { CustomerBooking, VehicleCategory } from '@/types/booking';
 import { getEnv } from '@/lib/env';
-import { validateAndCalculateDiscount, recordDiscountUsage } from '@/lib/fareConfig';
+import { validateAndCalculateDiscount, recordDiscountUsage, ensureFareConfigLoadedAsync, persistFareConfigToD1Async } from '@/lib/fareConfig';
 import { syncCustomerBookingToTbms } from '@/lib/tbms';
 import { sendCustomerBookingConfirmationEmail, sendStaffBookingAlertEmail } from '@/lib/mailgun';
 import { QuoteValidationError, validateJourneyTiming } from '@/lib/pricing';
@@ -155,6 +155,7 @@ export async function POST(req: NextRequest) {
     let netProfitAmount: number | undefined = undefined;
 
     if (discountCode && typeof discountCode === 'string' && discountCode.trim()) {
+      await ensureFareConfigLoadedAsync();
       const discResult = validateAndCalculateDiscount({
         code: discountCode.trim(),
         fare: vehicle.totalFare,
@@ -165,10 +166,13 @@ export async function POST(req: NextRequest) {
       });
 
       if (!discResult.valid) {
+        const publicError = discResult.minMarginViolation
+          ? 'The applied promotion code cannot be applied to this journey fare.'
+          : discResult.error || 'The applied discount code is not valid for this booking.';
         return NextResponse.json(
           {
             success: false,
-            error: discResult.error || 'The applied discount code is not valid for this booking.',
+            error: publicError,
           },
           { status: 400 }
         );
@@ -180,9 +184,10 @@ export async function POST(req: NextRequest) {
       appliedMarginPercent = discResult.marginPercent;
       netProfitAmount = discResult.netProfit;
 
-      // Increment discount code usage
+      // Increment discount code usage & persist to D1
       if (appliedDiscountCode) {
         recordDiscountUsage(appliedDiscountCode);
+        await persistFareConfigToD1Async();
       }
     }
 

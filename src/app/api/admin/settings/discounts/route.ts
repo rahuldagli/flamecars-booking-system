@@ -5,6 +5,8 @@ import {
   saveDiscountCode,
   deleteDiscountCode,
   getPricingAuditLogs,
+  ensureFareConfigLoadedAsync,
+  persistFareConfigToD1Async,
 } from '@/lib/fareConfig';
 import { DiscountCode } from '@/types/booking';
 
@@ -13,6 +15,7 @@ export async function GET(req: NextRequest) {
   if (!auth.authenticated) return auth.response;
 
   try {
+    await ensureFareConfigLoadedAsync(true);
     const discounts = getDiscountCodes();
     return NextResponse.json({ success: true, discounts });
   } catch (err: any) {
@@ -25,6 +28,7 @@ export async function POST(req: NextRequest) {
   if (!auth.authenticated) return auth.response;
 
   try {
+    await ensureFareConfigLoadedAsync(true);
     const body = await req.json();
     const { action, discount, id } = body;
     const staffEmail = auth.user.email || 'staff@flamecars.co.uk';
@@ -34,6 +38,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Promotion ID is required for deletion' }, { status: 400 });
       }
       const success = deleteDiscountCode(id, staffEmail);
+      await persistFareConfigToD1Async();
       return NextResponse.json({
         success,
         discounts: getDiscountCodes(),
@@ -60,6 +65,7 @@ export async function POST(req: NextRequest) {
       }
 
       const saved = saveDiscountCode(discount as DiscountCode, staffEmail);
+      await persistFareConfigToD1Async();
       return NextResponse.json({
         success: true,
         discount: saved,
@@ -83,6 +89,7 @@ export async function POST(req: NextRequest) {
         { ...target, isActive: !target.isActive },
         staffEmail
       );
+      await persistFareConfigToD1Async();
 
       return NextResponse.json({
         success: true,

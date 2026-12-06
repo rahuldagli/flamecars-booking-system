@@ -1,5 +1,5 @@
 import { BookingQuote, JourneyType, QuoteRequest, VehicleCategory, VehicleOption } from '@/types/booking';
-import { getFareSettings, AirportFareConfig, DEFAULT_AIRPORTS, CHARING_CROSS_REF, LONDON_REFERENCE_HUBS, REFERENCE_HUBS } from '@/lib/fareConfig';
+import { getFareSettings, ensureFareConfigLoadedAsync, AirportFareConfig, DEFAULT_AIRPORTS, CHARING_CROSS_REF, LONDON_REFERENCE_HUBS, REFERENCE_HUBS } from '@/lib/fareConfig';
 import { getEnv } from '@/lib/env';
 
 export { APPROVED_AIRPORTS } from '@/lib/fareConfig';
@@ -303,9 +303,9 @@ function haversineMiles(p: { lat: number; lng: number }, d: { lat: number; lng: 
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos((p.lat * Math.PI) / 180) *
-      Math.cos((d.lat * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
+    Math.cos((d.lat * Math.PI) / 180) *
+    Math.sin(dLng / 2) *
+    Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }
@@ -318,6 +318,16 @@ async function geocodeUkAddress(address: string): Promise<{ lat: number; lng: nu
   const clean = address.toLowerCase().trim();
   if (clean.length < 2) {
     throw new QuoteValidationError(`Please enter a valid UK address instead of "${address}".`);
+  }
+
+  // In-isolate geocode cache to avoid external rate limits on repeat queries (e.g. Charing Cross ref / return leg)
+  const g = globalThis as any;
+  if (!g.__flamecars_geocode_cache) {
+    g.__flamecars_geocode_cache = new Map<string, { lat: number; lng: number }>();
+  }
+  const cachedCoord = g.__flamecars_geocode_cache.get(clean);
+  if (cachedCoord) {
+    return { ...cachedCoord, verified: true };
   }
 
   // 1. Approved London airports
@@ -350,17 +360,19 @@ async function geocodeUkAddress(address: string): Promise<{ lat: number; lng: nu
         if (pcRes.ok) {
           const pcData = await pcRes.json();
           if (pcData?.status === 200 && pcData?.result?.latitude && pcData?.result?.longitude) {
-            return { lat: pcData.result.latitude, lng: pcData.result.longitude, verified: true };
+            const coord = { lat: pcData.result.latitude, lng: pcData.result.longitude };
+            g.__flamecars_geocode_cache.set(clean, coord);
+            return { ...coord, verified: true };
           }
         }
-      } catch {}
+      } catch { }
     }
   }
 
   // 4. Photon OpenStreetMap UK Geocoding
   try {
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 2500);
+    const tid = setTimeout(() => controller.abort(), 3500);
     const photonRes = await fetch(
       `https://photon.komoot.io/api/?q=${encodeURIComponent(address)}&countrycode=gb&limit=2`,
       {
@@ -374,19 +386,42 @@ async function geocodeUkAddress(address: string): Promise<{ lat: number; lng: nu
       const feat = pData?.features?.[0];
       if (feat?.geometry?.coordinates?.length >= 2) {
         const [lng, lat] = feat.geometry.coordinates;
-        return { lat, lng, verified: true };
+        const coord = { lat, lng };
+        g.__flamecars_geocode_cache.set(clean, coord);
+        return { ...coord, verified: true };
       }
     }
-  } catch {}
+  } catch { }
 
-  // 5. Fallback to curated UK Reference Hubs (word-boundary matched)
+  // 5. Fallback to official UK outward postcode (e.g. WC2N, SW1A, HA3) via postcodes.io
+  const outcodeMatch = clean.match(/\b([a-z]{1,2}\d[a-z\d]?)\b/i);
+  if (outcodeMatch) {
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 2000);
+      const outRes = await fetch(`https://api.postcodes.io/outcodes/${encodeURIComponent(outcodeMatch[1].toUpperCase())}`, {
+        signal: controller.signal,
+      });
+      clearTimeout(tid);
+      if (outRes.ok) {
+        const outData = await outRes.json();
+        if (outData?.status === 200 && outData?.result?.latitude && outData?.result?.longitude) {
+          const coord = { lat: outData.result.latitude, lng: outData.result.longitude };
+          g.__flamecars_geocode_cache.set(clean, coord);
+          return { ...coord, verified: true };
+        }
+      }
+    } catch { }
+  }
+
+  // 6. Fallback to curated UK Reference Hubs (word-boundary matched)
   for (const hub of REFERENCE_HUBS) {
     if (hub.keywords.some((k) => matchesKeyword(clean, k))) {
       return { lat: hub.lat, lng: hub.lng, verified: true };
     }
   }
 
-  // 6. Fallback to London postcode area prefixes if clearly a London area
+  // 7. Fallback to London postcode area prefixes if clearly a London area
   if (/\b(ha\d|wembley|harrow)\b/i.test(clean)) return { lat: 51.5806, lng: -0.3418, verified: true };
   if (/\b(tw\d|richmond|twickenham|kingston)\b/i.test(clean)) return { lat: 51.4613, lng: -0.3037, verified: true };
   if (/\b(e14|canary|docklands)\b/i.test(clean)) return { lat: 51.5054, lng: -0.0235, verified: true };
@@ -514,6 +549,7 @@ export async function getRouteDistanceAndDuration(
  * Supports both One-Way and Return (Round-Trip) journeys.
  */
 export async function generateBookingQuoteAsync(req: QuoteRequest): Promise<BookingQuote> {
+  await ensureFareConfigLoadedAsync();
   const outbound = await calculateSingleLegQuoteAsync(req);
 
   if (!req.isReturn || !req.returnDate || !req.returnTime) {

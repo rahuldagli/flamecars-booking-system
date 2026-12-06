@@ -77,6 +77,15 @@ async function ensureD1BookingTable(db: any) {
         )`
       )
       .run();
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS quotes (
+          quote_id TEXT PRIMARY KEY,
+          data TEXT NOT NULL,
+          expires_at TEXT NOT NULL
+        )`
+      )
+      .run();
     global.__flamecars_d1_booking_init = true;
   } catch (e) {
     console.warn('[D1] ensureD1BookingTable error:', e);
@@ -146,6 +155,18 @@ export const bookingStore = {
   async saveQuoteAsync(quote: BookingQuote): Promise<void> {
     global.__flamecars_quotes!.set(quote.quoteId, quote);
     try {
+      const db = await getCloudflareD1();
+      if (db) {
+        await ensureD1BookingTable(db);
+        await db
+          .prepare(`INSERT OR REPLACE INTO quotes (quote_id, data, expires_at) VALUES (?, ?, ?)`)
+          .bind(quote.quoteId, JSON.stringify(quote), quote.expiresAt)
+          .run();
+      }
+    } catch (e) {
+      console.warn('[D1] saveQuoteAsync error:', e);
+    }
+    try {
       const cache = (globalThis as any).caches?.default;
       if (cache) {
         const domain = getCacheDomain();
@@ -175,6 +196,26 @@ export const bookingStore = {
     if (!quoteId) return undefined;
     const local = this.getQuote(quoteId);
     if (local) return local;
+
+    try {
+      const db = await getCloudflareD1();
+      if (db) {
+        await ensureD1BookingTable(db);
+        const row = await db
+          .prepare(`SELECT data FROM quotes WHERE quote_id = ? LIMIT 1`)
+          .bind(quoteId)
+          .first();
+        if (row?.data) {
+          const q = JSON.parse(row.data) as BookingQuote;
+          if (q && new Date(q.expiresAt).getTime() > Date.now()) {
+            global.__flamecars_quotes!.set(q.quoteId, q);
+            return q;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[D1] getQuoteAsync error:', e);
+    }
 
     try {
       const cache = (globalThis as any).caches?.default;

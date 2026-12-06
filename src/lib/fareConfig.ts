@@ -300,7 +300,7 @@ export const APPROVED_AIRPORTS: LocationInfo[] = Object.values(DEFAULT_AIRPORTS)
 }));
 
 export const LONDON_REFERENCE_HUBS: LocationInfo[] = [
-  { name: 'Central London (Westminster / Mayfair)', isAirport: false, lat: 51.5074, lng: -0.1278, keywords: ['central london', 'westminster', 'mayfair', 'soho', 'victoria', 'w1', 'sw1', 'wc1', 'wc2'] },
+  { name: 'Central London (Westminster / Mayfair)', isAirport: false, lat: 51.5074, lng: -0.1278, keywords: ['central london', 'charing cross', 'westminster', 'mayfair', 'soho', 'victoria', 'paddington', 'waterloo', 'kings cross', 'euston', 'w1', 'sw1', 'wc1', 'wc2', 'wc2n'] },
   { name: 'City of London (Bank / Liverpool Street)', isAirport: false, lat: 51.5155, lng: -0.0922, keywords: ['city of london', 'bank', 'liverpool street', 'ec1', 'ec2', 'ec3', 'ec4'] },
   { name: 'Canary Wharf / Docklands', isAirport: false, lat: 51.5054, lng: -0.0235, keywords: ['canary wharf', 'docklands', 'isle of dogs', 'e14'] },
   { name: 'Harrow / Wembley (North West London)', isAirport: false, lat: 51.5806, lng: -0.3418, keywords: ['harrow', 'wembley', 'ha1', 'ha2', 'ha3', 'ha9', 'brent'] },
@@ -329,6 +329,8 @@ declare global {
   var __flamecars_pricing_audit_logs: PricingAuditLog[] | undefined;
   // eslint-disable-next-line no-var
   var __flamecars_d1_settings_init: boolean | undefined;
+  // eslint-disable-next-line no-var
+  var __flamecars_d1_settings_loaded_at: number | undefined;
 }
 
 async function getCloudflareD1(): Promise<any | undefined> {
@@ -360,6 +362,81 @@ async function ensureD1SettingsTable(db: any) {
     global.__flamecars_d1_settings_init = true;
   } catch (e) {
     console.warn('[D1] ensureD1SettingsTable error:', e);
+  }
+}
+
+export async function ensureFareConfigLoadedAsync(forceRefresh = false): Promise<void> {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    global.__flamecars_d1_settings_loaded_at &&
+    now - global.__flamecars_d1_settings_loaded_at < 10_000
+  ) {
+    return;
+  }
+
+  const db = await getCloudflareD1();
+  if (!db) return;
+
+  try {
+    await ensureD1SettingsTable(db);
+    const { results } = await db
+      .prepare(`SELECT key, value FROM system_settings WHERE key IN ('fare_settings', 'discount_codes', 'pricing_audit_logs')`)
+      .all();
+
+    if (Array.isArray(results)) {
+      for (const row of results) {
+        if (!row?.key || !row?.value) continue;
+        try {
+          const parsed = JSON.parse(row.value);
+          if (row.key === 'fare_settings' && parsed?.airports && parsed?.vehicles && parsed?.rates) {
+            global.__flamecars_fare_settings = parsed as SystemFareSettings;
+          } else if (row.key === 'discount_codes' && Array.isArray(parsed)) {
+            const m = new Map<string, DiscountCode>();
+            for (const d of parsed) {
+              if (d?.code) m.set(String(d.code).trim().toUpperCase(), d);
+            }
+            global.__flamecars_discount_codes = m;
+          } else if (row.key === 'pricing_audit_logs' && Array.isArray(parsed)) {
+            global.__flamecars_pricing_audit_logs = parsed as PricingAuditLog[];
+          }
+        } catch {}
+      }
+    }
+    global.__flamecars_d1_settings_loaded_at = now;
+  } catch (e) {
+    console.warn('[D1] ensureFareConfigLoadedAsync error:', e);
+  }
+}
+
+export async function persistFareConfigToD1Async(): Promise<void> {
+  const db = await getCloudflareD1();
+  if (!db) return;
+  try {
+    await ensureD1SettingsTable(db);
+    const now = new Date().toISOString();
+    if (global.__flamecars_fare_settings) {
+      await db
+        .prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)`)
+        .bind('fare_settings', JSON.stringify(global.__flamecars_fare_settings), now)
+        .run();
+    }
+    if (global.__flamecars_discount_codes) {
+      const all = Array.from(global.__flamecars_discount_codes.values());
+      await db
+        .prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)`)
+        .bind('discount_codes', JSON.stringify(all), now)
+        .run();
+    }
+    if (global.__flamecars_pricing_audit_logs) {
+      await db
+        .prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)`)
+        .bind('pricing_audit_logs', JSON.stringify(global.__flamecars_pricing_audit_logs), now)
+        .run();
+    }
+    global.__flamecars_d1_settings_loaded_at = Date.now();
+  } catch (e) {
+    console.warn('[D1] persistFareConfigToD1Async error:', e);
   }
 }
 

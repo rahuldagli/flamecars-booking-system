@@ -5,6 +5,8 @@ import {
   updateFareSettings,
   getDiscountCodes,
   getPricingAuditLogs,
+  ensureFareConfigLoadedAsync,
+  persistFareConfigToD1Async,
 } from '@/lib/fareConfig';
 
 export async function GET(req: NextRequest) {
@@ -12,6 +14,7 @@ export async function GET(req: NextRequest) {
   if (!auth.authenticated) return auth.response;
 
   try {
+    await ensureFareConfigLoadedAsync(true);
     const settings = getFareSettings();
     const discountCodes = getDiscountCodes();
     const auditLogs = getPricingAuditLogs();
@@ -36,7 +39,9 @@ export async function POST(req: NextRequest) {
     const changedBy = auth.user.email || 'staff@flamecars.co.uk';
     const auditSummary = body.summary || undefined;
 
+    await ensureFareConfigLoadedAsync(true);
     const updated = updateFareSettings(body, changedBy, auditSummary);
+    await persistFareConfigToD1Async();
     const auditLogs = getPricingAuditLogs();
 
     return NextResponse.json({
