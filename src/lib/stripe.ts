@@ -1,5 +1,5 @@
 import { CustomerBooking } from '@/types/booking';
-import { getEnv } from '@/lib/env';
+import { getAsyncEnv } from '@/lib/env';
 
 export interface StripeCheckoutResult {
   success: boolean;
@@ -26,7 +26,7 @@ export async function createStripeCheckoutSession(
   booking: CustomerBooking,
   baseUrl: string
 ): Promise<StripeCheckoutResult> {
-  const secretKey = getEnv('STRIPE_SECRET_KEY');
+  const secretKey = await getAsyncEnv('STRIPE_SECRET_KEY');
 
   // If Stripe is not configured or in demo mode, provide instant test checkout for local verification
   if (!secretKey || secretKey.startsWith('your_') || secretKey.length < 10) {
@@ -133,7 +133,7 @@ export async function verifyStripeSession(sessionId: string): Promise<StripeSess
     };
   }
 
-  const secretKey = getEnv('STRIPE_SECRET_KEY');
+  const secretKey = await getAsyncEnv('STRIPE_SECRET_KEY');
   if (!secretKey) {
     return {
       isValid: false,

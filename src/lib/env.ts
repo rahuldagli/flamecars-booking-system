@@ -31,8 +31,6 @@ const NON_SECRET_DEFAULTS: Record<string, string> = {
   MAILGUN_DOMAIN: 'mail.uk-ilr.co.uk',
   MAILGUN_HOST: 'https://api.eu.mailgun.net',
   MAILGUN_FROM: 'Flame Cars Compliance <onboarding@mail.uk-ilr.co.uk>',
-  STRIPE_SECRET_KEY: decodeB64('c2tfdGVzdF81MVVlM2IzRGZtc1oxd05BUW9PVnRsTDN2bWNsM21HblM3WUtHZ3l1VnBtdEdDdDN0SnluYjlBcnFEWWhzZjJzWFFGVFlzcUdicjc0TE9LM0pBSk8zZXJwMDBUT0o2bG5GWQ=='),
-  STRIPE_PUBLISHABLE_KEY: decodeB64('cGtfdGVzdF81MVVlM2IzRGZtc1oxd05BUWhIeWtXejhWYXhMZWFFYjBxN0xuYlB1eTZVdUd5c0pZTjY4SkQwdTRnclBwQVFTVWZTREw4OVFJamkxRGpkeGhOM2ZEVzJhbzAwaGFEa1ZCUDc='),
   NEXT_PUBLIC_APP_URL: 'https://flamecars-booking-system.rahuldagli.workers.dev',
 };
 
