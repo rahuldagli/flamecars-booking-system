@@ -233,13 +233,13 @@ export default function CustomerBookingPage() {
 
     const selectedDateTime = new Date(`${pickupDate}T${pickupTime}:00`);
     const now = new Date();
-    const minAdvance = new Date(now.getTime() + 30 * 60 * 1000);
+    const minAdvance = new Date(now.getTime() + 45 * 60 * 1000);
     if (selectedDateTime < minAdvance) {
       const suggestedTime = new Date(now.getTime() + 45 * 60 * 1000).toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
       });
-      setQuoteError(`Please choose a pickup time at least 30 minutes in advance (e.g. from ${suggestedTime} onwards).`);
+      setQuoteError(`Please choose a pickup time at least 45 minutes in advance (e.g. from ${suggestedTime} onwards).`);
       return;
     }
 
@@ -1410,25 +1410,19 @@ export default function CustomerBookingPage() {
                   />
                   <span>
                     I agree to Flame Cars{' '}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setShowTermsModal(true);
-                      }}
+                    <Link
+                      href="/booking-terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
                         color: '#ed6b24',
                         textDecoration: 'underline',
                         fontWeight: 700,
-                        cursor: 'pointer',
-                        fontSize: 'inherit',
                       }}
                     >
                       Passenger Booking Terms
-                    </button>
+                    </Link>
                     , including 45 minutes complimentary airport waiting time, flight tracking, and 24-hour cancellation terms.
                   </span>
                 </label>

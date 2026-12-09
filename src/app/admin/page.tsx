@@ -2469,8 +2469,10 @@ export default function AdminDashboardPage() {
             }}
           >
             <div className="glass-panel" style={{ padding: '16px', borderRadius: 'var(--radius-md)' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>TOTAL BOOKINGS</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, marginTop: '4px' }}>{bookings.length}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>ACTIVE BOOKINGS</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, marginTop: '4px' }}>
+                {bookings.filter((b) => b.bookingStatus !== 'CANCELLED').length}
+              </div>
             </div>
 
             <div className="glass-panel" style={{ padding: '16px', borderRadius: 'var(--radius-md)' }}>
@@ -2483,7 +2485,7 @@ export default function AdminDashboardPage() {
             <div className="glass-panel" style={{ padding: '16px', borderRadius: 'var(--radius-md)' }}>
               <div style={{ fontSize: '12px', color: '#b45309', fontWeight: 600 }}>PENDING PAYMENT</div>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>
-                {bookings.filter((b) => b.paymentStatus !== 'PAID').length}
+                {bookings.filter((b) => b.bookingStatus === 'PENDING_PAYMENT' && b.paymentStatus !== 'PAID').length}
               </div>
             </div>
 
@@ -2532,9 +2534,10 @@ export default function AdminDashboardPage() {
 
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {[
-                { id: 'ALL', label: 'All' },
+                { id: 'ALL', label: 'Active' },
                 { id: 'PAID', label: 'Paid' },
                 { id: 'PENDING', label: 'Pending Payment' },
+                { id: 'ABANDONED', label: 'Abandoned / Expired' },
                 { id: 'TBMS_SYNCED', label: 'TBMS Synced' },
                 { id: 'TBMS_FAILED', label: 'TBMS Failed' },
               ].map((f) => (
@@ -2562,8 +2565,11 @@ export default function AdminDashboardPage() {
           {/* Bookings List */}
           {(() => {
             const filtered = bookings.filter((b) => {
+              const isAbandoned = b.bookingStatus === 'CANCELLED' && b.paymentStatus !== 'PAID';
+              if (bookingFilter === 'ALL' && isAbandoned) return false;
               if (bookingFilter === 'PAID' && b.paymentStatus !== 'PAID') return false;
-              if (bookingFilter === 'PENDING' && b.paymentStatus === 'PAID') return false;
+              if (bookingFilter === 'PENDING' && (b.paymentStatus === 'PAID' || isAbandoned)) return false;
+              if (bookingFilter === 'ABANDONED' && !isAbandoned) return false;
               if (bookingFilter === 'TBMS_SYNCED' && b.tbmsStatus !== 'SYNCED') return false;
               if (bookingFilter === 'TBMS_FAILED' && b.tbmsStatus !== 'FAILED') return false;
 

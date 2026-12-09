@@ -210,7 +210,7 @@ export default function BookingConfirmationPage() {
                 textAlign: 'left',
               }}
             >
-              <strong>🧪 Test Submission Mode:</strong> No real payment was charged. Confirmation email receipt has been dispatched to <strong>{booking.customerEmail}</strong> and job synced to TBMS ({booking.tbmsStatus === 'SYNCED' ? `Job #${booking.tbmsJobReference}` : 'Alerted'}).
+              <strong>🧪 Test Submission Mode:</strong> No real payment was charged. Confirmation email receipt has been dispatched to <strong>{booking.customerEmail}</strong> and job synced to TBMS ({booking.tbmsStatus === 'SYNCED' ? (booking.tbmsJobReference ? `Job #${booking.tbmsJobReference}` : 'Allocated') : 'Alerted'}).
             </div>
           )}
         </div>
@@ -350,7 +350,11 @@ export default function BookingConfirmationPage() {
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>
-                  {booking.paymentMethod === 'TEST_BYPASS' ? 'TEST BOOKING FARE (NOT CHARGED)' : 'TOTAL AMOUNT PAID'}
+                  {!isPaid
+                    ? 'AMOUNT DUE'
+                    : booking.paymentMethod === 'TEST_BYPASS'
+                    ? 'TEST BOOKING FARE (NOT CHARGED)'
+                    : 'TOTAL AMOUNT PAID'}
                 </span>
                 <span style={{ color: '#ed6b24', fontWeight: 800, fontSize: '16px' }}>£{booking.fare.toFixed(2)}</span>
               </div>
@@ -372,67 +376,84 @@ export default function BookingConfirmationPage() {
           </div>
         </div>
 
-        {/* Email Receipt Notification & Resend Box */}
-        <div
-          style={{
-            background: '#ffffff',
-            border: '1px solid #fed7aa',
-            borderRadius: '12px',
-            padding: '16px 20px',
-            marginBottom: '24px',
-            boxShadow: '0 2px 8px rgba(234, 88, 12, 0.05)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ flex: '1 1 300px' }}>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>✉️</span> Customer Confirmation &amp; VAT Invoice
+        {/* Email Receipt Notification & Resend Box (shown only once paid/confirmed) */}
+        {isPaid ? (
+          <div
+            style={{
+              background: '#ffffff',
+              border: '1px solid #fed7aa',
+              borderRadius: '12px',
+              padding: '16px 20px',
+              marginBottom: '24px',
+              boxShadow: '0 2px 8px rgba(234, 88, 12, 0.05)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ flex: '1 1 300px' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>✉️</span> Customer Booking Confirmation
+                </div>
+                <div style={{ fontSize: '13px', color: '#4b5563', marginTop: '4px' }}>
+                  Dispatched to <strong>{booking.customerEmail}</strong>. Please check your <strong>Inbox</strong> and <strong>Spam/Junk</strong> folder.
+                </div>
               </div>
-              <div style={{ fontSize: '13px', color: '#4b5563', marginTop: '4px' }}>
-                Dispatched to <strong>{booking.customerEmail}</strong>. Please check your <strong>Inbox</strong> and <strong>Spam/Junk</strong> folder.
-              </div>
+
+              <button
+                type="button"
+                onClick={handleResendEmail}
+                disabled={isResending}
+                style={{
+                  background: '#ea580c',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 16px',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: isResending ? 'not-allowed' : 'pointer',
+                  opacity: isResending ? 0.7 : 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                {isResending ? 'Sending...' : '✉️ Resend Confirmation Email'}
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleResendEmail}
-              disabled={isResending}
-              style={{
-                background: '#ea580c',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 16px',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: isResending ? 'not-allowed' : 'pointer',
-                opacity: isResending ? 0.7 : 1,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
-              {isResending ? 'Sending...' : '✉️ Resend Confirmation Email'}
-            </button>
+            {resendStatus && (
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  background: resendStatus.success ? '#f0fdf4' : '#fef2f2',
+                  border: `1px solid ${resendStatus.success ? '#bbf7d0' : '#fecaca'}`,
+                  color: resendStatus.success ? '#166534' : '#991b1b',
+                }}
+              >
+                {resendStatus.success ? '✓ ' : '⚠️ '}
+                {resendStatus.message}
+              </div>
+            )}
           </div>
-
-          {resendStatus && (
-            <div
-              style={{
-                marginTop: '12px',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                background: resendStatus.success ? '#f0fdf4' : '#fef2f2',
-                border: `1px solid ${resendStatus.success ? '#bbf7d0' : '#fecaca'}`,
-                color: resendStatus.success ? '#166534' : '#991b1b',
-              }}
-            >
-              {resendStatus.success ? '✓ ' : '⚠️ '}
-              {resendStatus.message}
-            </div>
-          )}
-        </div>
+        ) : (
+          <div
+            style={{
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '12px',
+              padding: '16px 20px',
+              marginBottom: '24px',
+              fontSize: '13px',
+              color: '#92400e',
+              lineHeight: 1.5,
+            }}
+          >
+            <strong>⏳ Payment Pending:</strong> No payment has been received yet for this booking. Your confirmation email will be dispatched and your driver allocated as soon as payment is completed.
+          </div>
+        )}
 
         {/* Next Steps Guidance */}
         <div
@@ -448,8 +469,16 @@ export default function BookingConfirmationPage() {
           }}
         >
           <strong style={{ color: '#0f172a', display: 'block', marginBottom: '6px' }}>What happens next?</strong>
-          • A booking receipt and VAT invoice has been sent to <strong>{booking.customerEmail}</strong>.<br />
-          • Your chauffeur will be assigned prior to your journey, and you will receive an SMS notification with driver name, contact number, and vehicle registration.<br />
+          {isPaid ? (
+            <>
+              • A booking confirmation receipt has been sent to <strong>{booking.customerEmail}</strong>.<br />
+              • Your chauffeur will be assigned prior to your journey, and you will receive an SMS notification with driver name, contact number, and vehicle registration.<br />
+            </>
+          ) : (
+            <>
+              • Complete your card payment to confirm this reservation and dispatch a licensed chauffeur.<br />
+            </>
+          )}
           • For airport pickups, our dispatch team monitors flight arrivals in real-time. 45 minutes complimentary waiting time starts from flight landing time.<br />
           • Need to make adjustments? Call our 24/7 team on <a href="tel:02034008257" style={{ color: '#ed6b24', fontWeight: 700 }}>020 3400 8257</a> quoting <strong>{booking.referenceNumber}</strong>.
         </div>

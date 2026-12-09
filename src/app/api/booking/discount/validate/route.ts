@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateAndCalculateDiscount, DiscountValidationParams, ensureFareConfigLoadedAsync } from '@/lib/fareConfig';
 import { bookingStore } from '@/lib/bookingStore';
+import { getAuthenticatedStaff } from '@/lib/auth';
 
 const promoRateLimitMap = new Map<string, { count: number; resetAt: number }>();
 
@@ -46,23 +47,43 @@ export async function POST(req: NextRequest) {
 
     await ensureFareConfigLoadedAsync();
 
-    // Prefer authoritative server-side quote pricing if quoteId is supplied
-    let serverFare = Number(fare) || 0;
-    let serverPayout = Number(driverPayout) || 0;
-    let serverAirportCharges = Number(airportCharges) || 0;
-    let serverAirportCode = airportCode || undefined;
+    // Require authoritative server-side quoteId for public customers (never trust browser fare/payout).
+    // Only authenticated staff may pass custom preview fares.
+    const isStaff = Boolean(await getAuthenticatedStaff(req));
+    let serverFare = 0;
+    let serverPayout = 0;
+    let serverAirportCharges = 0;
+    let serverAirportCode: string | undefined = undefined;
 
     if (quoteId && typeof quoteId === 'string') {
       const quote = await bookingStore.getQuoteAsync(quoteId);
-      if (quote) {
-        const vehicle = quote.vehicles.find((v) => v.id === vehicleCategory) || quote.vehicles[0];
-        if (vehicle) {
-          serverFare = vehicle.totalFare;
-          serverPayout = vehicle.driverPayout;
-          serverAirportCharges = quote.airportCharges;
-          serverAirportCode = quote.airportCode;
-        }
+      if (!quote) {
+        return NextResponse.json(
+          { success: false, error: 'Your quote session has expired. Please refresh your quote and try again.' },
+          { status: 400 }
+        );
       }
+      const vehicle = quote.vehicles.find((v) => v.id === vehicleCategory) || quote.vehicles[0];
+      if (!vehicle) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid vehicle category for this quote.' },
+          { status: 400 }
+        );
+      }
+      serverFare = vehicle.totalFare;
+      serverPayout = vehicle.driverPayout;
+      serverAirportCharges = quote.airportCharges;
+      serverAirportCode = quote.airportCode;
+    } else if (isStaff) {
+      serverFare = Number(fare) || 0;
+      serverPayout = Number(driverPayout) || 0;
+      serverAirportCharges = Number(airportCharges) || 0;
+      serverAirportCode = airportCode || undefined;
+    } else {
+      return NextResponse.json(
+        { success: false, error: 'A valid quote session is required to apply a promotion code.' },
+        { status: 400 }
+      );
     }
 
     const params: DiscountValidationParams = {

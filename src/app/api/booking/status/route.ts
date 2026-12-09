@@ -19,6 +19,13 @@ function maskPhone(phone?: string): string {
   return `${'*'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
 }
 
+function maskName(name?: string): string {
+  if (!name) return 'Customer';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] || 'Customer';
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+}
+
 function sanitizeBookingForPublic(b: CustomerBooking) {
   return {
     id: b.id,
@@ -49,14 +56,11 @@ function sanitizeBookingForPublic(b: CustomerBooking) {
     originalFare: b.originalFare,
     discountCode: b.discountCode,
     discountAmount: b.discountAmount,
-    customerName: b.customerName,
+    customerName: maskName(b.customerName),
     customerEmail: maskEmail(b.customerEmail),
     customerPhone: maskPhone(b.customerPhone),
     flightNumber: b.flightNumber,
-    notes: b.notes,
     tbmsStatus: b.tbmsStatus,
-    tbmsJobReference: b.tbmsJobReference,
-    tbmsReturnJobReference: b.tbmsReturnJobReference,
     createdAt: b.createdAt,
     updatedAt: b.updatedAt,
   };

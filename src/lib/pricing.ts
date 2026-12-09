@@ -74,9 +74,9 @@ export function validateJourneyTiming(
     throw new QuoteValidationError('Please enter a valid pickup date (YYYY-MM-DD) and time (HH:mm).');
   }
 
-  const minLeadMs = 25 * 60 * 1000;
+  const minLeadMs = 44 * 60 * 1000;
   if (pickupDt.getTime() < Date.now() + minLeadMs) {
-    throw new QuoteValidationError('Pickup date and time must be at least 30 minutes in the future.');
+    throw new QuoteValidationError('Pickup date and time must be at least 45 minutes in the future.');
   }
 
   if (isReturn) {

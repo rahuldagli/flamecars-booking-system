@@ -9,13 +9,36 @@ export async function GET(req: NextRequest) {
   if (!auth.authenticated) return auth.response;
 
   try {
-    const bookings = await bookingStore.getAllAsync();
+    const rawBookings = await bookingStore.getAllAsync();
+    const STALE_CHECKOUT_MS = 30 * 60 * 1000;
+    const now = Date.now();
+
+    // Mark stale unpaid PENDING_PAYMENT checkouts (>30 mins old) as EXPIRED/ABANDONED
+    const bookings = [];
+    for (const b of rawBookings) {
+      if (
+        b.bookingStatus === 'PENDING_PAYMENT' &&
+        b.paymentStatus !== 'PAID' &&
+        b.createdAt &&
+        now - new Date(b.createdAt).getTime() > STALE_CHECKOUT_MS
+      ) {
+        b.bookingStatus = 'CANCELLED';
+        b.updatedAt = new Date().toISOString();
+        await bookingStore.saveAsync(b);
+      }
+      bookings.push(b);
+    }
+
+    const activeBookings = bookings.filter(
+      (b) => b.bookingStatus !== 'CANCELLED' && !(b.bookingStatus === 'PENDING_PAYMENT' && b.paymentStatus !== 'PAID')
+    );
 
     const counts = {
-      TOTAL: bookings.length,
+      TOTAL: activeBookings.length,
+      ALL_INCLUDING_ABANDONED: bookings.length,
       CONFIRMED: bookings.filter((b) => b.bookingStatus === 'CONFIRMED').length,
-      PENDING_PAYMENT: bookings.filter((b) => b.bookingStatus === 'PENDING_PAYMENT').length,
-      CANCELLED: bookings.filter((b) => b.bookingStatus === 'CANCELLED').length,
+      PENDING_PAYMENT: bookings.filter((b) => b.bookingStatus === 'PENDING_PAYMENT' && b.paymentStatus !== 'PAID').length,
+      ABANDONED: bookings.filter((b) => b.bookingStatus === 'CANCELLED' && b.paymentStatus !== 'PAID').length,
       TBMS_SYNCED: bookings.filter((b) => b.tbmsStatus === 'SYNCED').length,
       TBMS_FAILED: bookings.filter((b) => b.tbmsStatus === 'FAILED').length,
     };

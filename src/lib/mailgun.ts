@@ -97,12 +97,16 @@ function escapeHtml(str: string): string {
 export async function sendMailgunMessage({
   to,
   bcc,
+  fromName,
+  replyTo,
   subject,
   html,
   text,
 }: {
   to: string;
   bcc?: string;
+  fromName?: string;
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;
@@ -129,7 +133,11 @@ export async function sendMailgunMessage({
     };
   }
 
-  const fromEmail = getEnv('MAILGUN_FROM') || `Flame Cars Compliance <onboarding@${domain}>`;
+  const defaultFrom = getEnv('MAILGUN_FROM') || `Flame Cars Bookings <onboarding@${domain}>`;
+  const senderAddressMatch = defaultFrom.match(/<([^>]+)>/);
+  const senderAddress = senderAddressMatch ? senderAddressMatch[1] : `onboarding@${domain}`;
+  const fromEmail = fromName ? `${fromName} <${senderAddress}>` : defaultFrom;
+  const effectiveReplyTo = replyTo || getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
 
   try {
     const endpoint = `${host}/v3/${domain}/messages`;
@@ -137,6 +145,7 @@ export async function sendMailgunMessage({
 
     const formData = new URLSearchParams();
     formData.append('from', fromEmail);
+    formData.append('h:Reply-To', effectiveReplyTo);
     formData.append('to', to);
     if (bcc && bcc.trim().toLowerCase() !== to.trim().toLowerCase()) {
       formData.append('bcc', bcc.trim());
@@ -181,7 +190,8 @@ export async function sendMailgunMessage({
         console.log('[MAILGUN] Attempting fallback to verified EU domain mail.uk-ilr.co.uk...');
         const fallbackEndpoint = `https://api.eu.mailgun.net/v3/mail.uk-ilr.co.uk/messages`;
         const fallbackForm = new URLSearchParams();
-        fallbackForm.append('from', 'Flame Cars Compliance <onboarding@mail.uk-ilr.co.uk>');
+        fallbackForm.append('from', `${fromName || 'Flame Cars Bookings'} <onboarding@mail.uk-ilr.co.uk>`);
+        fallbackForm.append('h:Reply-To', effectiveReplyTo);
         fallbackForm.append('to', to);
         if (bcc && bcc.trim().toLowerCase() !== to.trim().toLowerCase()) {
           fallbackForm.append('bcc', bcc.trim());
@@ -418,6 +428,8 @@ Flame Cars London • Compliance Operations
   return await sendMailgunMessage({
     to: app.email,
     bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
+    fromName: 'Flame Cars Onboarding',
+    replyTo: 'support@flamecars.co.uk',
     subject,
     html: htmlBody,
     text: textBody,
@@ -686,6 +698,8 @@ Flame Cars London • Compliance Operations
 
   return await sendMailgunMessage({
     to: adminEmail,
+    fromName: 'Flame Cars Bookings',
+    replyTo: 'support@flamecars.co.uk',
     subject,
     html: htmlBody,
     text: textBody,
@@ -700,7 +714,10 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
     return { success: false, error: 'Customer booking does not contain an email address' };
   }
 
-  const subject = `Booking Confirmed: Flame Cars Transfer [Ref: ${booking.referenceNumber}]`;
+  const isTestBypass = booking.paymentMethod === 'TEST_BYPASS';
+  const subject = isTestBypass
+    ? `🧪 [TEST BOOKING] Transfer Confirmation: Flame Cars [Ref: ${booking.referenceNumber}]`
+    : `Booking Confirmed: Flame Cars Transfer [Ref: ${booking.referenceNumber}]`;
 
   const htmlBody = `
 <!DOCTYPE html>
@@ -725,8 +742,8 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
 
     <!-- Main Content -->
     <div style="padding: 32px;">
-      <div style="display: inline-block; padding: 4px 12px; border-radius: 20px; background-color: #dcfce7; color: #166534; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 16px;">
-        ✓ Booking Confirmed &bull; Paid Online
+      <div style="display: inline-block; padding: 4px 12px; border-radius: 20px; background-color: ${isTestBypass ? '#dbeafe' : '#dcfce7'}; color: ${isTestBypass ? '#1e40af' : '#166534'}; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 16px;">
+        ${isTestBypass ? '🧪 Test Booking Mode &bull; No Payment Charged' : '✓ Booking Confirmed &bull; Paid Online'}
       </div>
 
       <h2 style="color: #0f172a; font-size: 22px; margin: 0 0 10px 0;">
@@ -734,7 +751,11 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
       </h2>
 
       <p style="color: #475569; font-size: 15px; margin: 0 0 20px 0;">
-        Your Flame Cars private transfer has been successfully booked and paid. A licensed TfL driver has been reserved for your journey.
+        ${
+          isTestBypass
+            ? 'This is a <strong>test booking confirmation</strong>. No real payment was charged for this reservation.'
+            : 'Your Flame Cars private transfer has been successfully booked and paid. A licensed TfL driver has been reserved for your journey.'
+        }
       </p>
 
       <!-- Reference Code Card -->
@@ -793,7 +814,7 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
       : ''
     }
           <tr>
-            <td style="padding: 8px 0; color: #64748b;">Total Fare Paid:</td>
+            <td style="padding: 8px 0; color: #64748b;">${isTestBypass ? 'Test Booking Fare (Not Charged):' : 'Total Fare Paid:'}</td>
             <td style="padding: 8px 0; font-weight: 800; font-size: 16px; color: #166534;">&pound;${booking.fare.toFixed(2)} GBP</td>
           </tr>
         </tbody>
@@ -803,7 +824,7 @@ export async function sendCustomerBookingConfirmationEmail(booking: CustomerBook
       <div style="background-color: #f8fafc; border-left: 4px solid #ea580c; padding: 14px 18px; border-radius: 4px; margin: 24px 0;">
         <h4 style="margin: 0 0 6px 0; font-size: 14px; color: #0f172a;">Important Arrival Information</h4>
         <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #475569;">
-          <li style="margin-bottom: 4px;"><strong>Airport Pickups:</strong> 60 minutes complimentary waiting time included from flight touchdown. Our dispatch monitors your flight automatically.</li>
+          <li style="margin-bottom: 4px;"><strong>Airport Pickups:</strong> 45 minutes complimentary waiting time included from flight touchdown. Our dispatch monitors your flight automatically.</li>
           <li style="margin-bottom: 4px;"><strong>Residential &amp; Hotel Pickups:</strong> 15 minutes complimentary waiting time included.</li>
           <li>Your driver will send an SMS alert upon arrival with their vehicle registration and location.</li>
         </ul>
@@ -835,7 +856,7 @@ FLAME CARS - TRANSFER BOOKING CONFIRMATION
 
 Hello ${booking.customerName},
 
-Thank you for choosing Flame Cars! Your private transfer is confirmed and paid.
+${isTestBypass ? 'This is a TEST BOOKING confirmation. No real payment was charged.' : 'Thank you for choosing Flame Cars! Your private transfer is confirmed and paid.'}
 
 BOOKING REFERENCE: ${booking.referenceNumber}
 ${booking.tbmsJobReference ? `TBMS Dispatch Reference: #${booking.tbmsJobReference}` : ''}
@@ -847,10 +868,10 @@ JOURNEY DETAILS:
 - Vehicle: ${booking.vehicleName}
 - Passengers: ${booking.passengers} | Luggage: ${booking.luggage} bags
 ${booking.flightNumber ? `- Flight Number: ${booking.flightNumber}` : ''}
-- Total Fare Paid: £${booking.fare.toFixed(2)} GBP (Prepaid via Stripe)
+- ${isTestBypass ? `Test Booking Fare: £${booking.fare.toFixed(2)} GBP (Test Mode — No Payment Charged)` : `Total Fare Paid: £${booking.fare.toFixed(2)} GBP (Prepaid via Stripe)`}
 
 DISPATCH & WAITING TIME:
-- Airport Pickups: 60 minutes free waiting time included from flight landing.
+- Airport Pickups: 45 minutes free waiting time included from flight landing.
 - Other Pickups: 15 minutes free waiting time included.
 - Your driver will text you upon arrival.
 
@@ -862,6 +883,8 @@ Flame Cars London • Customer Dispatch Team
   return await sendMailgunMessage({
     to: booking.customerEmail,
     bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
+    fromName: 'Flame Cars Bookings',
+    replyTo: 'support@flamecars.co.uk',
     subject,
     html: htmlBody,
     text: textBody,
@@ -937,6 +960,8 @@ Staff Dashboard: ${staffDashboardUrl}
 
   return await sendMailgunMessage({
     to: adminEmail,
+    fromName: 'Flame Cars Bookings',
+    replyTo: 'support@flamecars.co.uk',
     subject,
     html: htmlBody,
     text: textBody,
