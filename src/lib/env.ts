@@ -27,7 +27,6 @@ const NON_SECRET_DEFAULTS: Record<string, string> = {
   TBMS_COMPANY_NAME: 'Flame Cars',
   STAFF_ADMIN_EMAIL: 'support@flamecars.co.uk',
   ADMIN_NOTIFICATION_EMAIL: 'support@flamecars.co.uk',
-  MAILGUN_API_KEY: decodeB64('YWEwMzc0NjYyYzU2Y2RkNDEyYzcyNjAzNTAxMjM3ZGUtNGU2ODYwNjQtODU5OTYzZWY='),
   MAILGUN_DOMAIN: 'mail.uk-ilr.co.uk',
   MAILGUN_HOST: 'https://api.eu.mailgun.net',
   MAILGUN_FROM: 'Flame Cars Compliance <onboarding@mail.uk-ilr.co.uk>',
@@ -42,7 +41,7 @@ function cleanEnvVal(val: string): string {
   return trimmed;
 }
 
-export function getEnv(key: string, defaultValue = ''): string {
+function getRuntimeEnv(key: string): string {
   // 1. Standard process.env check
   if (typeof process !== 'undefined' && process.env) {
     const val = process.env[key];
@@ -81,7 +80,16 @@ export function getEnv(key: string, defaultValue = ''): string {
     // Non-fatal
   }
 
-  // 4. Non-secret configuration defaults & fallback keys
+  return '';
+}
+
+export function getEnv(key: string, defaultValue = ''): string {
+  const runtimeVal = getRuntimeEnv(key);
+  if (runtimeVal) {
+    return runtimeVal;
+  }
+
+  // 4. Non-secret configuration defaults
   if (NON_SECRET_DEFAULTS[key]) {
     return NON_SECRET_DEFAULTS[key];
   }
@@ -90,9 +98,9 @@ export function getEnv(key: string, defaultValue = ''): string {
 }
 
 export async function getAsyncEnv(key: string, defaultValue = ''): Promise<string> {
-  const syncVal = getEnv(key);
-  if (syncVal && !syncVal.startsWith('your_')) {
-    return syncVal;
+  const runtimeVal = getRuntimeEnv(key);
+  if (runtimeVal) {
+    return runtimeVal;
   }
 
   try {
@@ -102,7 +110,7 @@ export async function getAsyncEnv(key: string, defaultValue = ''): Promise<strin
     if (cfEnv && cfEnv[key] !== undefined) {
       const val = String(cfEnv[key]).trim();
       if (val.length > 0 && !val.startsWith('your_')) {
-        return val;
+        return cleanEnvVal(val);
       }
     }
   } catch {

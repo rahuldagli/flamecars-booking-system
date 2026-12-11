@@ -1,6 +1,6 @@
 import { DriverApplication, DocumentType } from '@/types/onboarding';
 import { CustomerBooking } from '@/types/booking';
-import { getEnv } from '@/lib/env';
+import { getEnv, getAsyncEnv } from '@/lib/env';
 import { PORTAL_PRODUCTION_ORIGINS } from '@/lib/subdomains';
 
 export interface SendEmailResult {
@@ -111,9 +111,9 @@ export async function sendMailgunMessage({
   html: string;
   text: string;
 }): Promise<SendEmailResult> {
-  const apiKey = getEnv('MAILGUN_API_KEY');
-  const domain = getEnv('MAILGUN_DOMAIN');
-  const host = getEnv('MAILGUN_HOST', 'https://api.mailgun.net').replace(/\/+$/, '');
+  const apiKey = await getAsyncEnv('MAILGUN_API_KEY');
+  const domain = await getAsyncEnv('MAILGUN_DOMAIN');
+  const host = (await getAsyncEnv('MAILGUN_HOST', 'https://api.mailgun.net')).replace(/\/+$/, '');
 
   if (!apiKey || !domain) {
     console.warn(
@@ -133,11 +133,11 @@ export async function sendMailgunMessage({
     };
   }
 
-  const defaultFrom = getEnv('MAILGUN_FROM') || `Flame Cars Bookings <onboarding@${domain}>`;
+  const defaultFrom = (await getAsyncEnv('MAILGUN_FROM')) || `Flame Cars Bookings <onboarding@${domain}>`;
   const senderAddressMatch = defaultFrom.match(/<([^>]+)>/);
   const senderAddress = senderAddressMatch ? senderAddressMatch[1] : `onboarding@${domain}`;
   const fromEmail = fromName ? `${fromName} <${senderAddress}>` : defaultFrom;
-  const effectiveReplyTo = replyTo || getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
+  const effectiveReplyTo = replyTo || (await getAsyncEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'));
 
   try {
     const endpoint = `${host}/v3/${domain}/messages`;
@@ -227,9 +227,14 @@ export async function sendMailgunMessage({
         }
       }
 
+      const friendlyError =
+        res.status === 401 || res.status === 403
+          ? `Mailgun authentication failed (${res.status} ${errMsg}) for domain "${domain}" on ${host}. Check that MAILGUN_API_KEY is active and matches MAILGUN_DOMAIN and MAILGUN_HOST (EU vs US).`
+          : errMsg;
+
       return {
         success: false,
-        error: errMsg,
+        error: friendlyError,
       };
     }
 
@@ -427,7 +432,7 @@ Flame Cars London • Compliance Operations
 
   return await sendMailgunMessage({
     to: app.email,
-    bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
+    bcc: await getAsyncEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
     fromName: 'Flame Cars Onboarding',
     replyTo: 'support@flamecars.co.uk',
     subject,
@@ -446,7 +451,7 @@ export async function sendStaffNewDriverNotificationEmail(
   adminUrl?: string,
   req?: Request
 ): Promise<SendEmailResult> {
-  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
+  const adminEmail = await getAsyncEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
   const dashboardUrl = adminUrl || buildPortalEmailUrl('staff', req);
 
   const subject = `🚨 New Driver Application: ${app.legalName} (${app.vrm || 'No VRM'}) [Ref: ${app.referenceNumber}]`;
@@ -882,7 +887,7 @@ Flame Cars London • Customer Dispatch Team
 
   return await sendMailgunMessage({
     to: booking.customerEmail,
-    bcc: getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
+    bcc: await getAsyncEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk'),
     fromName: 'Flame Cars Bookings',
     replyTo: 'support@flamecars.co.uk',
     subject,
@@ -898,7 +903,7 @@ export async function sendStaffBookingAlertEmail(
   booking: CustomerBooking,
   req?: Request
 ): Promise<SendEmailResult> {
-  const adminEmail = getEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
+  const adminEmail = await getAsyncEnv('ADMIN_NOTIFICATION_EMAIL', 'support@flamecars.co.uk');
   const staffDashboardUrl = buildPortalEmailUrl('staff', req);
   const subject = `🚗 New Customer Booking: ${booking.customerName} (£${booking.fare.toFixed(2)}) [Ref: ${booking.referenceNumber}]`;
 
