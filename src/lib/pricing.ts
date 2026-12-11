@@ -1,5 +1,5 @@
 import { BookingQuote, JourneyType, QuoteRequest, VehicleCategory, VehicleOption } from '@/types/booking';
-import { getFareSettings, ensureFareConfigLoadedAsync, AirportFareConfig, DEFAULT_AIRPORTS, CHARING_CROSS_REF, LONDON_REFERENCE_HUBS, REFERENCE_HUBS } from '@/lib/fareConfig';
+import { getFareSettings, ensureFareConfigLoadedAsync, AirportFareConfig, SystemFareSettings, DEFAULT_AIRPORTS, CHARING_CROSS_REF, LONDON_REFERENCE_HUBS, REFERENCE_HUBS } from '@/lib/fareConfig';
 import { getEnv } from '@/lib/env';
 
 export { APPROVED_AIRPORTS } from '@/lib/fareConfig';
@@ -545,6 +545,120 @@ export async function getRouteDistanceAndDuration(
 }
 
 /**
+ * Build priced VehicleOption list including Economy, Executive, legacy categories, and 5/6/7/8-seat MPV tiers.
+ */
+function buildVehicleOptions(
+  settings: SystemFareSettings,
+  economyDriverPayout: number,
+  airportCharges: number,
+  activeAirport: AirportFareConfig | null
+): VehicleOption[] {
+  const rates = settings.rates;
+  const divisor = 1.0 - rates.targetMargin - rates.processingPercent; // 0.785
+
+  const toOption = (cfg: {
+    id: string;
+    category: string;
+    name: string;
+    exampleModels: string;
+    maxPassengers: number;
+    maxLuggage: number;
+    multiplier: number;
+    tbmsCarTypeId: string;
+    inclusions: string[];
+  }): VehicleOption => {
+    const vehicleDriverPayout = Math.round(economyDriverPayout * cfg.multiplier * 100) / 100;
+    const totalCosts = vehicleDriverPayout + airportCharges + rates.processingFixed;
+    const finalCustomerFare = Math.ceil(totalCosts / divisor);
+    return {
+      id: cfg.id as VehicleCategory,
+      category: cfg.category as VehicleCategory,
+      name: cfg.name,
+      tagline: `${cfg.maxPassengers} Passengers · ${cfg.maxLuggage} Large Bags`,
+      exampleModels: cfg.exampleModels,
+      maxPassengers: cfg.maxPassengers,
+      maxLuggage: cfg.maxLuggage,
+      multiplier: cfg.multiplier,
+      driverPayout: vehicleDriverPayout,
+      baseFare: cfg.multiplier * (activeAirport ? activeAirport.baseDriverFare : rates.nonAirportBasePayout),
+      perMileRate: rates.mileageRate,
+      minFare: rates.minEconomyDriverPayout,
+      totalFare: finalCustomerFare,
+      tbmsCarTypeId: cfg.tbmsCarTypeId,
+      inclusions: cfg.inclusions,
+    };
+  };
+
+  const baseVehicles = Object.values(settings.vehicles).map(toOption);
+  const mpvCfg = settings.vehicles.mpv;
+  const execMpvCfg = settings.vehicles.executive_mpv;
+  const mpvMult = mpvCfg?.multiplier ?? 1.25;
+  const execMpvMult = execMpvCfg?.multiplier ?? 1.7;
+  const mpvModels = mpvCfg?.exampleModels || 'Ford Galaxy, VW Sharan, Mercedes Vito or similar';
+  const mpvInclusions = mpvCfg?.inclusions || [
+    'Airport parking and drop-off charges',
+    'Flight tracking',
+    'No surge pricing, ever',
+  ];
+
+  const mpvSizes = [
+    {
+      id: 'mpv_5',
+      category: 'MPV',
+      name: 'MPV (5 seats)',
+      exampleModels: mpvModels,
+      maxPassengers: 5,
+      maxLuggage: 4,
+      multiplier: Math.max(1.15, Number((mpvMult - 0.05).toFixed(2))),
+      tbmsCarTypeId: '28',
+      inclusions: mpvInclusions,
+    },
+    {
+      id: 'mpv_6',
+      category: 'MPV',
+      name: 'MPV (6 seats)',
+      exampleModels: mpvModels,
+      maxPassengers: 6,
+      maxLuggage: 4,
+      multiplier: mpvMult,
+      tbmsCarTypeId: '28',
+      inclusions: mpvInclusions,
+    },
+    {
+      id: 'mpv_7',
+      category: 'MPV',
+      name: 'MPV (7 seats)',
+      exampleModels: execMpvCfg?.exampleModels || 'Mercedes V-Class, Ford Tourneo or similar',
+      maxPassengers: 7,
+      maxLuggage: 6,
+      multiplier: Number(((mpvMult + execMpvMult) / 2).toFixed(2)),
+      tbmsCarTypeId: '34',
+      inclusions: execMpvCfg?.inclusions || mpvInclusions,
+    },
+    {
+      id: 'mpv_8',
+      category: 'MPV',
+      name: 'MPV (8 seats)',
+      exampleModels: execMpvCfg?.exampleModels || 'Mercedes V-Class, Vito Tourer or similar',
+      maxPassengers: 8,
+      maxLuggage: 6,
+      multiplier: execMpvMult,
+      tbmsCarTypeId: '34',
+      inclusions: execMpvCfg?.inclusions || mpvInclusions,
+    },
+  ].map(toOption);
+
+  const existingIds = new Set(baseVehicles.map((v) => v.id));
+  for (const mv of mpvSizes) {
+    if (!existingIds.has(mv.id)) {
+      baseVehicles.push(mv);
+    }
+  }
+
+  return baseVehicles;
+}
+
+/**
  * Generate a verified server-side Quote following the Flame Cars Fare Calculation specification.
  * Supports both One-Way and Return (Round-Trip) journeys.
  */
@@ -694,38 +808,7 @@ async function calculateSingleLegQuoteAsync(req: QuoteRequest): Promise<BookingQ
   }
 
   // 7. Calculate Vehicle Fares & Customer Pricing
-  // Flame Cars target: 20% contribution margin after driver payout, airport charges and payment-processing fees.
-  // Customer Fare = ROUND UP [(Driver Payout + Airport Charges + Other Direct Costs + £0.20) / 0.785]
-  const divisor = 1.0 - rates.targetMargin - rates.processingPercent; // 0.785
-
-  const vehicles: VehicleOption[] = Object.values(settings.vehicles).map((v) => {
-    // Only journey payout is multiplied by vehicle multiplier; airport charges are added separately
-    const vehicleDriverPayout = Math.round(economyDriverPayout * v.multiplier * 100) / 100;
-
-    // Total direct costs before margin
-    const totalCosts = vehicleDriverPayout + airportCharges + rates.processingFixed;
-
-    // Customer fare rounded up to the next whole pound
-    const finalCustomerFare = Math.ceil(totalCosts / divisor);
-
-    return {
-      id: v.id as VehicleCategory,
-      category: v.category as VehicleCategory,
-      name: v.name,
-      tagline: `${v.maxPassengers} Passengers · ${v.maxLuggage} Large Bags`,
-      exampleModels: v.exampleModels,
-      maxPassengers: v.maxPassengers,
-      maxLuggage: v.maxLuggage,
-      multiplier: v.multiplier,
-      driverPayout: vehicleDriverPayout,
-      baseFare: v.multiplier * (activeAirport ? activeAirport.baseDriverFare : rates.nonAirportBasePayout),
-      perMileRate: rates.mileageRate,
-      minFare: rates.minEconomyDriverPayout,
-      totalFare: finalCustomerFare,
-      tbmsCarTypeId: v.tbmsCarTypeId,
-      inclusions: v.inclusions,
-    };
-  });
+  const vehicles = buildVehicleOptions(settings, economyDriverPayout, airportCharges, activeAirport);
 
   const quoteId = 'qt_' + Math.random().toString(36).substring(2, 10);
   const now = new Date();
@@ -843,31 +926,7 @@ export function generateBookingQuote(req: QuoteRequest): BookingQuote {
     economyDriverPayout = Math.max(rates.minEconomyDriverPayout, Math.round(rawNonAirportPayout * 100) / 100);
   }
 
-  const divisor = 1.0 - rates.targetMargin - rates.processingPercent; // 0.785
-
-  const vehicles: VehicleOption[] = Object.values(settings.vehicles).map((v) => {
-    const vehicleDriverPayout = Math.round(economyDriverPayout * v.multiplier * 100) / 100;
-    const totalCosts = vehicleDriverPayout + airportCharges + rates.processingFixed;
-    const finalCustomerFare = Math.ceil(totalCosts / divisor);
-
-    return {
-      id: v.id as VehicleCategory,
-      category: v.category as VehicleCategory,
-      name: v.name,
-      tagline: `${v.maxPassengers} Passengers · ${v.maxLuggage} Large Bags`,
-      exampleModels: v.exampleModels,
-      maxPassengers: v.maxPassengers,
-      maxLuggage: v.maxLuggage,
-      multiplier: v.multiplier,
-      driverPayout: vehicleDriverPayout,
-      baseFare: v.multiplier * (activeAirport ? activeAirport.baseDriverFare : rates.nonAirportBasePayout),
-      perMileRate: rates.mileageRate,
-      minFare: rates.minEconomyDriverPayout,
-      totalFare: finalCustomerFare,
-      tbmsCarTypeId: v.tbmsCarTypeId,
-      inclusions: v.inclusions,
-    };
-  });
+  const vehicles = buildVehicleOptions(settings, economyDriverPayout, airportCharges, activeAirport);
 
   const quoteId = 'qt_' + Math.random().toString(36).substring(2, 10);
   const now = new Date();

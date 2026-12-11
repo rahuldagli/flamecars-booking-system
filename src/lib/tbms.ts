@@ -44,12 +44,14 @@ export function getTbmsVehicleId(category?: string): string {
     cat.includes('exec mpv') ||
     cat.includes('people carrier') ||
     cat.includes('mpv8') ||
+    cat.includes('mpv_8') ||
+    cat.includes('mpv_7') ||
     cat.includes('7/8') ||
     cat.includes('minibus')
   ) {
     return '34'; // Executive People Carrier / MPV8
   }
-  if (cat.includes('mpv') || cat.includes('mpv5') || cat.includes('mpv6')) return '28'; // MPV5
+  if (cat.includes('mpv') || cat.includes('mpv5') || cat.includes('mpv6') || cat.includes('mpv_5') || cat.includes('mpv_6')) return '28'; // MPV5
   if (cat.includes('executive')) return '29'; // Executive
   if (cat.includes('estate')) return '27'; // Estate
   return '26'; // Sedan / Saloon

@@ -8,6 +8,10 @@ export type VehicleCategory =
   | 'economy'
   | 'estate'
   | 'mpv'
+  | 'mpv_5'
+  | 'mpv_6'
+  | 'mpv_7'
+  | 'mpv_8'
   | 'executive'
   | 'executive_mpv';
 

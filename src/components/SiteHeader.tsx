@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { PortalType, detectPortalFromHost, getPortalUrl } from '@/lib/subdomains';
 
 interface SiteHeaderProps {
@@ -10,6 +11,7 @@ interface SiteHeaderProps {
 }
 
 export default function SiteHeader({ initialPortal = 'default', initialHost = '' }: SiteHeaderProps) {
+  const pathname = usePathname();
   const [portal, setPortal] = useState<PortalType>(initialPortal);
   const [host, setHost] = useState<string>(initialHost);
 
@@ -20,6 +22,11 @@ export default function SiteHeader({ initialPortal = 'default', initialHost = ''
       setPortal(detectPortalFromHost(currentHost));
     }
   }, []);
+
+  // The redesigned booking flow (/book and /book/confirmation) renders its own step-aware header
+  if (pathname === '/book' || pathname === '/book/confirmation') {
+    return null;
+  }
 
   const subtitle =
     portal === 'bookings'

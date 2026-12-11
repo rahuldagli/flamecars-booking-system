@@ -9,6 +9,8 @@ interface DateTimePickerProps {
   onDateChange: (date: string) => void;
   onTimeChange: (time: string) => void;
   minAdvanceNoticeMinutes?: number;
+  dateLabel?: string;
+  timeLabel?: string;
 }
 
 const MONTH_NAMES = [
@@ -29,37 +31,22 @@ for (let h = 0; h < 24; h++) {
 }
 
 function formatDisplayDate(dateStr: string): string {
-  if (!dateStr) return 'Select Date';
+  if (!dateStr) return 'Select date';
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const target = new Date(d);
-  target.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (isNaN(d.getTime())) return dateStr;
 
   const dayOfWeek = d.toLocaleDateString('en-GB', { weekday: 'short' });
   const dayNum = d.getDate();
   const monthName = d.toLocaleDateString('en-GB', { month: 'short' });
-  const year = d.getFullYear();
 
-  if (diffDays === 0) return `Today, ${dayNum} ${monthName}`;
-  if (diffDays === 1) return `Tomorrow, ${dayNum} ${monthName}`;
-  return `${dayOfWeek}, ${dayNum} ${monthName} ${year}`;
+  return `${dayOfWeek} ${dayNum} ${monthName}`;
 }
 
 function formatDisplayTime(timeStr: string): string {
-  if (!timeStr) return 'Select Time';
-  const [hStr, mStr] = timeStr.split(':');
-  const h = Number(hStr);
-  const m = Number(mStr) || 0;
-  const period = h >= 12 ? 'PM' : 'AM';
-  const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return `${timeStr} (${hour12}:${String(m).padStart(2, '0')} ${period})`;
+  if (!timeStr) return 'Select time';
+  return timeStr;
 }
 
 export default function DateTimePicker({
@@ -68,6 +55,8 @@ export default function DateTimePicker({
   onDateChange,
   onTimeChange,
   minAdvanceNoticeMinutes = 45,
+  dateLabel = 'Date',
+  timeLabel = 'Pickup time',
 }: DateTimePickerProps) {
   const [isDateOpen, setIsDateOpen] = useState(false);
   const [isTimeOpen, setIsTimeOpen] = useState(false);
@@ -166,11 +155,11 @@ export default function DateTimePicker({
   });
 
   return (
-    <div ref={containerRef} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', position: 'relative' }}>
+    <div ref={containerRef} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', position: 'relative' }}>
       {/* ================= DATE PICKER ================= */}
-      <div style={{ position: 'relative' }}>
-        <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px', color: '#1e293b' }}>
-          Pickup Date <span style={{ color: '#ef4444' }}>*</span>
+      <div style={{ position: 'relative', minWidth: 0 }}>
+        <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px', color: '#475569' }}>
+          {dateLabel}
         </label>
 
         <button
@@ -181,28 +170,29 @@ export default function DateTimePicker({
           }}
           style={{
             width: '100%',
+            height: '52px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 14px',
-            borderRadius: '10px',
-            border: isDateOpen ? '2px solid #ed6b24' : '1px solid #cbd5e1',
-            background: '#ffffff',
-            fontSize: '14px',
-            fontWeight: 600,
-            color: date ? '#0f172a' : '#94a3b8',
+            gap: '8px',
+            padding: '0 12px',
+            borderRadius: '12px',
+            border: isDateOpen ? '1.5px solid #ED6B24' : '1px solid #CBD5E1',
+            background: '#FFFFFF',
+            fontSize: '16px',
+            fontWeight: 500,
+            color: date ? '#0F172A' : '#94A3B8',
             cursor: 'pointer',
             textAlign: 'left',
-            boxShadow: isDateOpen ? '0 0 0 3px rgba(237, 107, 36, 0.15)' : 'none',
+            boxShadow: 'none',
             outline: 'none',
-            transition: 'all 0.15s ease-in-out',
+            transition: 'border-color 0.15s ease',
+            overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <CalendarIcon size={18} style={{ color: '#ed6b24', flexShrink: 0 }} />
-            <span>{formatDisplayDate(date)}</span>
-          </div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>▼</span>
+          <CalendarIcon size={18} style={{ color: '#64748B', flexShrink: 0 }} />
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {formatDisplayDate(date)}
+          </span>
         </button>
 
         {/* Date Calendar Popover */}
@@ -378,9 +368,9 @@ export default function DateTimePicker({
       </div>
 
       {/* ================= TIME PICKER ================= */}
-      <div style={{ position: 'relative' }}>
-        <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px', color: '#1e293b' }}>
-          Pickup Time <span style={{ color: '#ef4444' }}>*</span>
+      <div style={{ position: 'relative', minWidth: 0 }}>
+        <label style={{ display: 'block', fontWeight: 600, fontSize: '13px', marginBottom: '6px', color: '#475569' }}>
+          {timeLabel}
         </label>
 
         <button
@@ -391,28 +381,29 @@ export default function DateTimePicker({
           }}
           style={{
             width: '100%',
+            height: '52px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 14px',
-            borderRadius: '10px',
-            border: isTimeOpen ? '2px solid #ed6b24' : '1px solid #cbd5e1',
-            background: '#ffffff',
-            fontSize: '14px',
-            fontWeight: 600,
-            color: time ? '#0f172a' : '#94a3b8',
+            gap: '8px',
+            padding: '0 12px',
+            borderRadius: '12px',
+            border: isTimeOpen ? '1.5px solid #ED6B24' : '1px solid #CBD5E1',
+            background: '#FFFFFF',
+            fontSize: '16px',
+            fontWeight: 500,
+            color: time ? '#0F172A' : '#94A3B8',
             cursor: 'pointer',
             textAlign: 'left',
-            boxShadow: isTimeOpen ? '0 0 0 3px rgba(237, 107, 36, 0.15)' : 'none',
+            boxShadow: 'none',
             outline: 'none',
-            transition: 'all 0.15s ease-in-out',
+            transition: 'border-color 0.15s ease',
+            overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Clock size={18} style={{ color: '#ed6b24', flexShrink: 0 }} />
-            <span>{formatDisplayTime(time)}</span>
-          </div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>▼</span>
+          <Clock size={18} style={{ color: '#64748B', flexShrink: 0 }} />
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {formatDisplayTime(time)}
+          </span>
         </button>
 
         {/* Time Popover */}

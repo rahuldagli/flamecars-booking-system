@@ -1,0 +1,1828 @@
+/* Flame Cars Booking Flow Redesign — Mobile-First & Desktop Responsive */
+
+.fc-shell {
+  min-height: 100vh;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.fc-shell h1,
+.fc-shell h2,
+.fc-shell h3 {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #0F172A;
+}
+
+.fc-shell a {
+  color: #C2410C;
+  text-decoration: none;
+}
+
+.fc-shell a:hover {
+  color: #9A3412;
+  text-decoration: underline;
+}
+
+/* ---------------- HEADER ---------------- */
+.fc-header {
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.fc-header-booked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 72px;
+  padding: 0 24px;
+}
+
+.fc-header-mobile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  position: relative;
+}
+
+.fc-header-desktop {
+  display: none;
+}
+
+.fc-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fc-brand--center {
+  gap: 8px;
+}
+
+.fc-brand-name {
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: #0F172A;
+}
+
+.fc-brand-name--sm {
+  font-size: 16px;
+}
+
+.fc-brand-name--lg {
+  font-size: 19px;
+}
+
+.fc-call-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  border: 1px solid #E2E8F0;
+  color: #0F172A !important;
+  text-decoration: none !important;
+  font-size: 14px;
+  font-weight: 600;
+  background: #FFFFFF;
+}
+
+.fc-call-pill:hover {
+  background: #F8FAFC;
+}
+
+.fc-back-icon-btn {
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0F172A;
+  background: transparent;
+  border: 0;
+  border-radius: 22px;
+}
+
+.fc-call-circle {
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  border: 1px solid #E2E8F0;
+  color: #0F172A !important;
+  text-decoration: none !important;
+}
+
+/* Mobile Progress Bar */
+.fc-mobile-progress {
+  display: flex;
+  gap: 6px;
+  padding: 14px 16px 0;
+}
+
+.fc-mobile-progress-seg {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fc-mobile-progress-seg:disabled {
+  cursor: default;
+}
+
+.fc-mobile-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: #E2E8F0;
+  transition: background 0.2s ease;
+}
+
+.fc-mobile-bar--active {
+  background: #ED6B24;
+}
+
+.fc-mobile-seg-text {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 400;
+}
+
+.fc-mobile-seg-text--active {
+  font-weight: 600;
+  color: #0F172A;
+}
+
+/* ---------------- STEP 1 ---------------- */
+.fc-step1-main {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fc-step1-hero-desktop {
+  display: none;
+}
+
+.fc-step1-intro-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fc-step1-intro-mobile h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fc-step1-intro-mobile p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.fc-step1-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fc-trip-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #E2E8F0;
+  border-radius: 12px;
+}
+
+.fc-trip-btn {
+  height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.fc-trip-btn.is-active {
+  background: #FFFFFF;
+  font-weight: 600;
+  color: #0F172A;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+/* Route Combined Card */
+.fc-route-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+}
+
+.fc-route-row {
+  position: relative;
+}
+
+.fc-route-row--origin {
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.fc-route-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 58px 12px 14px;
+  cursor: text;
+}
+
+.fc-dot-origin {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  border: 2.5px solid #ED6B24;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.fc-dot-dest {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #0F172A;
+  flex-shrink: 0;
+}
+
+.fc-route-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.fc-route-caption {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.fc-route-input,
+.fc-route-input:focus {
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0;
+  font-size: 16px !important;
+  font-weight: 500;
+  color: #0F172A !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  width: 100%;
+  border-radius: 0 !important;
+  line-height: 1.35;
+}
+
+.fc-route-input::placeholder {
+  color: #94A3B8;
+  font-weight: 400;
+}
+
+.fc-route-clear {
+  background: transparent;
+  border: 0;
+  color: #94A3B8;
+  font-size: 14px;
+  padding: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fc-route-clear:hover {
+  color: #475569;
+}
+
+.fc-route-status {
+  font-size: 13px;
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.fc-swap-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  margin-top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0F172A;
+  z-index: 2;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.fc-swap-btn:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+/* Autocomplete Dropdown */
+.fc-autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 99999;
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.fc-autocomplete-item {
+  padding: 10px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.fc-autocomplete-item.is-selected {
+  background: #FFF7ED;
+  border-left-color: #ED6B24;
+}
+
+.fc-autocomplete-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-autocomplete-item.is-selected .fc-autocomplete-title {
+  color: #9A3412;
+}
+
+.fc-autocomplete-sub {
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.fc-autocomplete-footer {
+  padding: 6px 14px;
+  font-size: 11px;
+  color: #94A3B8;
+  text-align: right;
+  border-top: 1px solid #F1F5F9;
+  margin-top: 4px;
+}
+
+/* Airports Chips */
+.fc-airports-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-airports-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.fc-airports-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fc-airport-chip {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  font-size: 14px;
+  font-weight: 500;
+  color: #0F172A;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-airport-chip:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+.fc-airport-chip.is-active {
+  border: 1.5px solid #ED6B24;
+  background: #FFF7ED;
+  font-weight: 600;
+  color: #9A3412;
+}
+
+/* Return Date/Time Box */
+.fc-return-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #FFF7ED;
+  border: 1px solid #FED7AA;
+  border-radius: 14px;
+}
+
+.fc-return-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9A3412;
+}
+
+/* Passengers & Suitcases Steppers */
+.fc-counts-wrap {
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.fc-count-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 14px;
+}
+
+.fc-count-item--first {
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.fc-count-label-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.fc-count-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.fc-count-sub {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.fc-stepper-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fc-stepper-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  font-size: 20px;
+  color: #0F172A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.fc-stepper-circle-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fc-stepper-val {
+  width: 32px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+/* Primary CTA */
+.fc-cta-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 56px;
+  border-radius: 14px;
+  border: 0;
+  background: #C2410C;
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(194, 65, 12, 0.28);
+  cursor: pointer;
+}
+
+.fc-cta-btn:hover:not(:disabled) {
+  background: #9A3412;
+}
+
+.fc-cta-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.fc-cta-btn--compact {
+  height: 54px;
+  font-size: 16px;
+  box-shadow: none;
+}
+
+.fc-cta-note {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #64748B;
+}
+
+.fc-trust-card-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.fc-trust-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #334155;
+}
+
+.fc-group-note-mobile {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #64748B;
+}
+
+/* Error Banner */
+.fc-error-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fc-warn-banner {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* ---------------- STEP 2 & 3 SHARED LAYOUT ---------------- */
+.fc-flow-main {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.fc-flow-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fc-desktop-back-link {
+  display: none;
+}
+
+.fc-desktop-aside {
+  display: none;
+}
+
+.fc-mobile-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.fc-mobile-summary-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fc-summary-route {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #0F172A;
+}
+
+.fc-summary-meta {
+  font-size: 13px;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.fc-edit-link {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #C2410C;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.fc-edit-link:hover {
+  color: #9A3412;
+  text-decoration: underline;
+}
+
+.fc-step-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Car Cards */
+.fc-car-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fc-car-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: left;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 16px;
+  color: #0F172A;
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.fc-car-card.is-selected {
+  background: #FFF7ED;
+  border: 2px solid #ED6B24;
+  padding: 15px;
+}
+
+.fc-car-card--mpv {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  order: 2;
+}
+
+.fc-car-card--economy {
+  order: 1;
+}
+
+.fc-car-card--executive {
+  order: 3;
+}
+
+.fc-car-mpv-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: #0F172A;
+  width: 100%;
+  cursor: pointer;
+}
+
+.fc-radio-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  border: 2px solid #94A3B8;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-radio-dot.is-selected {
+  border: 0;
+  background: #C2410C;
+}
+
+.fc-car-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fc-car-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.fc-car-models {
+  font-size: 13px;
+  color: #475569;
+}
+
+.fc-car-specs {
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+  color: #334155;
+  padding-top: 2px;
+}
+
+.fc-car-specs--desktop {
+  display: none;
+}
+
+.fc-car-spec-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fc-car-price-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.fc-car-from {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.fc-car-price {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0F172A;
+}
+
+.fc-mpv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-left: 36px;
+}
+
+.fc-mpv-size-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  cursor: pointer;
+}
+
+.fc-mpv-size-btn.is-selected {
+  border: 2px solid #ED6B24;
+  background: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(237, 107, 36, 0.16);
+}
+
+.fc-mpv-size-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: #F1F5F9;
+}
+
+.fc-mpv-seats {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fc-mpv-cases {
+  font-size: 11px;
+  color: #475569;
+}
+
+.fc-mpv-size-price {
+  font-size: 12px;
+  font-weight: 700;
+  color: #C2410C;
+  padding-top: 2px;
+}
+
+.fc-mpv-helper {
+  padding-left: 36px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #64748B;
+}
+
+.fc-filter-note-mobile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #F1F5F9;
+  border: 1px dashed #CBD5E1;
+  border-radius: 16px;
+  color: #64748B;
+  font-size: 13px;
+  line-height: 1.4;
+  order: 4;
+}
+
+.fc-filter-note-desktop {
+  display: none;
+}
+
+.fc-inclusions-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.fc-mobile-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 20px;
+  background: #FFFFFF;
+  border-top: 1px solid #E2E8F0;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  z-index: 20;
+}
+
+/* ---------------- STEP 3 ---------------- */
+.fc-step3-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fc-step3-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fc-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fc-field-caption {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.fc-field-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fc-optional-tag {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 400;
+}
+
+.fc-input-52,
+.fc-input-52:focus {
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  font-size: 16px;
+  color: #0F172A;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  outline: none;
+  box-shadow: none;
+}
+
+.fc-input-52:focus {
+  border-color: #ED6B24;
+  box-shadow: 0 0 0 3px rgba(237, 107, 36, 0.12);
+}
+
+.fc-flight-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 14px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+}
+
+.fc-flight-input,
+.fc-flight-input:focus {
+  border: 0 !important;
+  padding: 0 !important;
+  flex: 1;
+  font-size: 16px !important;
+  color: #0F172A !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.fc-field-hint {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.fc-step3-two-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fc-expand-card {
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.fc-expand-row {
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.fc-expand-row:last-child {
+  border-bottom: 0;
+}
+
+.fc-expand-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  width: 100%;
+  padding: 0 14px;
+  background: transparent;
+  border: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #0F172A;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fc-expand-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  font-size: 14px;
+  color: #0F172A;
+  background: #FFFFFF;
+  resize: vertical;
+}
+
+.fc-promo-row {
+  display: flex;
+  gap: 8px;
+}
+
+.fc-promo-apply-btn {
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 0 16px;
+  height: 44px;
+  border-radius: 10px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fc-promo-apply-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fc-promo-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #DCFCE7;
+  border: 1px solid #86EFAC;
+  border-radius: 10px;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fc-terms-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #334155;
+  cursor: pointer;
+}
+
+.fc-terms-checkbox {
+  width: 22px !important;
+  height: 22px !important;
+  margin: 0 !important;
+  flex-shrink: 0;
+  accent-color: #C2410C;
+  padding: 0 !important;
+}
+
+.fc-stripe-note {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748B;
+}
+
+.fc-support-card-mobile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #334155;
+}
+
+.fc-mobile-pay-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+/* ---------------- CONFIRMATION / BOOKED ---------------- */
+.fc-booked-main {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.fc-booked-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.fc-booked-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: #DCFCE7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-booked-badge.is-pending {
+  background: #FEF3C7;
+}
+
+.fc-booked-title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fc-booked-sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.fc-booked-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.fc-booked-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fc-booked-steps-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.fc-booked-step-row {
+  display: flex;
+  gap: 12px;
+}
+
+.fc-booked-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: #FFF7ED;
+  color: #9A3412;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fc-booked-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fc-booked-secondary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0F172A !important;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+.fc-booked-secondary-btn:hover {
+  background: #F8FAFC;
+}
+
+.fc-booked-return-link {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 0;
+}
+
+/* ---------------- DESKTOP BREAKPOINT (>= 860px) ---------------- */
+@media (min-width: 860px) {
+  .fc-header-mobile,
+  .fc-mobile-progress {
+    display: none;
+  }
+
+  .fc-header-desktop {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .fc-desktop-stepper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+  }
+
+  .fc-stepper-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748B;
+  }
+
+  .fc-stepper-item--done {
+    color: #475569;
+  }
+
+  .fc-stepper-item--active {
+    color: #0F172A;
+    font-weight: 600;
+  }
+
+  .fc-stepper-btn,
+  .fc-stepper-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+  }
+
+  .fc-stepper-btn {
+    cursor: pointer;
+  }
+
+  .fc-step-circle {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .fc-step-circle--done {
+    background: #ED6B24;
+    color: #FFFFFF;
+  }
+
+  .fc-step-circle--active {
+    background: #0F172A;
+    color: #FFFFFF;
+  }
+
+  .fc-step-circle--pending {
+    border: 1.5px solid #CBD5E1;
+    color: #64748B;
+  }
+
+  .fc-stepper-line {
+    width: 32px;
+    height: 2px;
+    background: #E2E8F0;
+  }
+
+  .fc-stepper-line--active {
+    background: #ED6B24;
+  }
+
+  .fc-header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .fc-header-badge {
+    font-size: 14px;
+    color: #475569;
+  }
+
+  .fc-desktop-phone {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    border: 1px solid #E2E8F0;
+    color: #0F172A !important;
+    text-decoration: none !important;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .fc-desktop-phone:hover {
+    background: #F8FAFC;
+  }
+
+  /* Step 1 Desktop */
+  .fc-step1-main {
+    padding: 56px 24px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 64px;
+    align-items: flex-start;
+  }
+
+  .fc-step1-intro-mobile,
+  .fc-airports-label,
+  .fc-trust-card-mobile,
+  .fc-group-note-mobile {
+    display: none;
+  }
+
+  .fc-step1-hero-desktop {
+    flex: 1 1 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 24px;
+  }
+
+  .fc-hero-eyebrow {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #C2410C;
+  }
+
+  .fc-hero-h1 {
+    margin: 0;
+    font-size: 52px;
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .fc-hero-sub {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.5;
+    color: #475569;
+    max-width: 460px;
+  }
+
+  .fc-hero-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 8px;
+  }
+
+  .fc-hero-check-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+    color: #334155;
+  }
+
+  .fc-hero-group-note {
+    margin: 8px 0 0;
+    font-size: 15px;
+    color: #64748B;
+  }
+
+  .fc-step1-form-card {
+    flex: 0 1 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 28px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  }
+
+  .fc-trip-toggle {
+    background: #F1F5F9;
+  }
+
+  .fc-airport-chip {
+    height: 40px;
+  }
+
+  /* Desktop side-by-side steppers for Passengers & Suitcases */
+  .fc-counts-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .fc-count-item,
+  .fc-count-item--first {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .fc-count-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .fc-count-sub {
+    display: none;
+  }
+
+  .fc-stepper-box {
+    justify-content: space-between;
+    height: 52px;
+    box-sizing: border-box;
+    padding: 0 4px;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    background: #FFFFFF;
+  }
+
+  .fc-stepper-circle-btn {
+    border: 0;
+    border-radius: 10px;
+    background: #F1F5F9;
+  }
+
+  /* Step 2 & 3 Desktop Two-Column */
+  .fc-flow-main {
+    padding: 40px 24px 56px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 32px;
+    align-items: flex-start;
+  }
+
+  .fc-flow-left {
+    flex: 999 1 560px;
+    gap: 20px;
+  }
+
+  .fc-mobile-summary-card,
+  .fc-inclusions-mobile,
+  .fc-mobile-sticky-bar,
+  .fc-filter-note-mobile,
+  .fc-mobile-pay-block,
+  .fc-support-card-mobile {
+    display: none;
+  }
+
+  .fc-desktop-back-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 4px 0;
+    color: #C2410C;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .fc-desktop-back-link:hover {
+    color: #9A3412;
+    text-decoration: underline;
+  }
+
+  .fc-step-title,
+  .fc-step3-title {
+    margin: 0 0 4px;
+    font-size: 32px;
+    line-height: 1.15;
+  }
+
+  .fc-car-list {
+    gap: 12px;
+  }
+
+  .fc-car-card {
+    gap: 18px;
+    padding: 20px 24px;
+  }
+
+  .fc-car-card.is-selected {
+    padding: 19px 23px;
+  }
+
+  .fc-car-card--economy {
+    order: 1;
+  }
+
+  .fc-car-card--executive {
+    order: 2;
+  }
+
+  .fc-car-card--mpv {
+    order: 3;
+    gap: 16px;
+  }
+
+  .fc-car-mpv-header {
+    gap: 18px;
+  }
+
+  .fc-radio-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+  }
+
+  .fc-car-name {
+    font-size: 19px;
+  }
+
+  .fc-car-models {
+    font-size: 14px;
+  }
+
+  .fc-car-specs--mobile {
+    display: none;
+  }
+
+  .fc-car-specs--desktop {
+    width: 170px;
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+    color: #334155;
+    flex-shrink: 0;
+  }
+
+  .fc-car-price-col {
+    width: 110px;
+  }
+
+  .fc-car-price {
+    font-size: 24px;
+  }
+
+  .fc-mpv-grid {
+    gap: 10px;
+    padding-left: 42px;
+  }
+
+  .fc-mpv-size-btn {
+    padding: 10px 4px;
+    border-radius: 12px;
+  }
+
+  .fc-mpv-seats {
+    font-size: 15px;
+  }
+
+  .fc-mpv-cases {
+    font-size: 13px;
+  }
+
+  .fc-mpv-size-price {
+    font-size: 14px;
+    padding-top: 4px;
+  }
+
+  .fc-mpv-helper {
+    display: none;
+  }
+
+  .fc-filter-note-desktop {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+    color: #64748B;
+  }
+
+  /* Step 3 Desktop Cards */
+  .fc-step3-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+  }
+
+  .fc-step3-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .fc-expand-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    border-top: 1px solid #E2E8F0;
+    padding-top: 4px;
+  }
+
+  .fc-expand-triggers-desktop {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .fc-expand-btn {
+    width: auto;
+    height: 44px;
+    padding: 0;
+    font-weight: 600;
+    color: #C2410C;
+  }
+
+  .fc-expand-row {
+    border-bottom: 0;
+  }
+
+  .fc-expand-body {
+    padding: 12px 0 4px;
+  }
+
+  /* Desktop Right Aside */
+  .fc-desktop-aside {
+    flex: 1 1 340px;
+    max-width: 360px;
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  }
+
+  .fc-aside-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .fc-aside-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .fc-aside-total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 16px;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .fc-aside-total-label {
+    font-size: 15px;
+    color: #475569;
+  }
+
+  .fc-aside-total-price {
+    font-size: 28px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+
+  .fc-aside-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    color: #334155;
+  }
+
+  .fc-aside-checks--bordered {
+    padding-top: 14px;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .fc-aside-check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Booked Desktop */
+  .fc-booked-main {
+    padding: 48px 24px 56px;
+  }
+
+  .fc-booked-title {
+    font-size: 36px;
+    line-height: 1.1;
+  }
+}

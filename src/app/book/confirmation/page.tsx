@@ -3,6 +3,79 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CustomerBooking } from '@/types/booking';
+import BookingHeader from '@/components/BookingHeader';
+import '../booking-flow.css';
+
+function formatPrice(amount: number): string {
+  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+}
+
+function formatShortDate(dateStr?: string): string {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return dateStr;
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'short' });
+  const day = d.getDate();
+  const month = d.toLocaleDateString('en-GB', { month: 'short' });
+  return `${weekday} ${day} ${month}`;
+}
+
+function formatCarLabel(booking: CustomerBooking): string {
+  const cat = String(booking.vehicleCategory || '').toLowerCase();
+  if (cat === 'economy') return 'Economy';
+  if (cat === 'executive') return 'Executive';
+  if (cat === 'mpv_5') return 'MPV (5 seats)';
+  if (cat === 'mpv_6') return 'MPV (6 seats)';
+  if (cat === 'mpv_7') return 'MPV (7 seats)';
+  if (cat === 'mpv_8') return 'MPV (8 seats)';
+  return booking.vehicleName || 'Economy';
+}
+
+function toIcsTimestamp(dateStr: string, timeStr: string): string {
+  const [y, m, d] = dateStr.split('-');
+  const [hh, mm] = (timeStr || '09:00').split(':');
+  return `${y}${m}${d}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
+}
+
+function downloadBookingCalendar(booking: CustomerBooking) {
+  const start = toIcsTimestamp(booking.pickupDate, booking.pickupTime);
+  const durMins = booking.durationMinutes || 60;
+  const startDt = new Date(`${booking.pickupDate}T${booking.pickupTime || '09:00'}:00`);
+  const endDt = new Date(startDt.getTime() + durMins * 60 * 1000);
+  const endY = endDt.getFullYear();
+  const endM = String(endDt.getMonth() + 1).padStart(2, '0');
+  const endD = String(endDt.getDate()).padStart(2, '0');
+  const endH = String(endDt.getHours()).padStart(2, '0');
+  const endMin = String(endDt.getMinutes()).padStart(2, '0');
+  const end = `${endY}${endM}${endD}T${endH}${endMin}00`;
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Flame Cars//Booking//EN',
+    'BEGIN:VEVENT',
+    `UID:${booking.referenceNumber}@flamecars.co.uk`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:Flame Cars: ${booking.pickupAddress} to ${booking.destinationAddress}`,
+    `DESCRIPTION:Booking ref ${booking.referenceNumber}. Car: ${formatCarLabel(booking)}. 24/7 dispatch: 020 3400 8257`,
+    `LOCATION:${booking.pickupAddress}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const blob = new Blob([lines], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `flame-cars-${booking.referenceNumber}.ics`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 export default function BookingConfirmationPage() {
   const [booking, setBooking] = useState<CustomerBooking | null>(null);
@@ -25,18 +98,18 @@ export default function BookingConfirmationPage() {
       if (res.ok && data.success) {
         setResendStatus({
           success: true,
-          message: `Confirmation email sent to ${booking.customerEmail}! Please check your Inbox and Spam/Junk folder.`,
+          message: `Confirmation email resent to ${booking.customerEmail || 'your email'}.`,
         });
       } else {
         setResendStatus({
           success: false,
-          message: data.error || data.customerResult?.message || 'Failed to dispatch email.',
+          message: data.error || data.customerResult?.message || 'Failed to resend email.',
         });
       }
     } catch (e: any) {
       setResendStatus({
         success: false,
-        message: e?.message || 'Network error triggering email dispatch.',
+        message: e?.message || 'Network error resending email.',
       });
     } finally {
       setIsResending(false);
@@ -81,449 +154,255 @@ export default function BookingConfirmationPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '640px', margin: '60px auto', textAlign: 'center', padding: '0 20px' }}>
-        <div style={{ fontSize: '40px', marginBottom: '16px' }}>⏳</div>
-        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginBottom: '8px' }}>
-          Verifying Payment &amp; Dispatching Chauffeur...
-        </h2>
-        <p style={{ color: '#64748b', fontSize: '14px' }}>
-          Please wait a moment while we secure your booking and allocate it to the Flame Cars dispatch system.
-        </p>
+      <div className="fc-shell">
+        <BookingHeader mode="booked" />
+        <main className="fc-booked-main" style={{ textAlign: 'center', paddingTop: '64px' }}>
+          <h1 className="fc-booked-title">Confirming your booking…</h1>
+          <p className="fc-booked-sub">
+            Verifying payment and sending your booking details.
+          </p>
+        </main>
       </div>
     );
   }
 
   if (error || !booking) {
     return (
-      <div style={{ maxWidth: '640px', margin: '40px auto', padding: '24px', background: '#fff', borderRadius: '12px', border: '1px solid #fecaca' }}>
-        <h2 style={{ color: '#b91c1c', fontSize: '20px', fontWeight: 700, marginBottom: '12px' }}>
-          Booking Status Notice
-        </h2>
-        <p style={{ color: '#4b5563', fontSize: '14px', marginBottom: '20px' }}>
-          {error || 'Unable to locate booking details.'}
-        </p>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <Link
-            href="/book"
-            style={{
-              background: '#ed6b24',
-              color: '#fff',
-              padding: '10px 18px',
-              borderRadius: '8px',
-              textDecoration: 'none',
-              fontWeight: 600,
-              fontSize: '14px',
-            }}
-          >
-            Start New Booking
-          </Link>
-          <a
-            href="tel:02034008257"
-            style={{
-              background: '#f1f5f9',
-              color: '#334155',
-              padding: '10px 18px',
-              borderRadius: '8px',
-              textDecoration: 'none',
-              fontWeight: 600,
-              fontSize: '14px',
-            }}
-          >
-            Call Dispatch (020 3400 8257)
-          </a>
-        </div>
+      <div className="fc-shell">
+        <BookingHeader mode="booked" />
+        <main className="fc-booked-main">
+          <div className="fc-booked-card">
+            <h1 className="fc-booked-title" style={{ fontSize: '22px' }}>
+              Booking not found
+            </h1>
+            <p className="fc-booked-sub" style={{ textAlign: 'left' }}>
+              {error || 'Unable to locate booking details.'}
+            </p>
+            <div className="fc-booked-actions" style={{ marginTop: '8px' }}>
+              <Link href="/book" className="fc-cta-btn fc-cta-btn--compact" style={{ color: '#FFFFFF', textDecoration: 'none' }}>
+                Book a car
+              </Link>
+              <a href="tel:02034008257" className="fc-booked-secondary-btn">
+                020 3400 8257
+              </a>
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
 
   const isPaid = booking.paymentStatus === 'PAID';
+  const isAirportPickup =
+    booking.journeyType === 'AIRPORT_PICKUP' || Boolean(booking.isAirportPickup);
+  const pickupLower = (booking.pickupAddress || '').toLowerCase();
+  const isHeathrowT5 = pickupLower.includes('terminal 5') || pickupLower.includes('t5');
+
+  const step3Title = isHeathrowT5
+    ? 'Meet at Meeting Point South'
+    : isAirportPickup
+    ? 'Meet at arrivals'
+    : 'Meet your driver at pickup';
+  const step3Body = isHeathrowT5
+    ? 'Terminal 5 arrivals. Your driver will be waiting'
+    : isAirportPickup
+    ? 'Arrivals hall. Your driver will be waiting with a name board'
+    : `${booking.pickupAddress}. Your driver will wait outside`;
+
+  const whatsappText = encodeURIComponent(
+    `Hi Flame Cars, my booking reference is ${booking.referenceNumber}.`
+  );
+
+  const returnHref = booking.isReturn
+    ? '/book'
+    : `/book?prefillPickup=${encodeURIComponent(booking.destinationAddress)}&prefillDest=${encodeURIComponent(booking.pickupAddress)}`;
 
   return (
-    <div style={{ maxWidth: '800px', margin: '30px auto', padding: '0 16px' }}>
-      {/* Success Hero Card */}
-      <div
-        style={{
-          background: '#ffffff',
-          borderRadius: '16px',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)',
-          padding: '32px',
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div
-            style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '50%',
-              background: isPaid ? '#dcfce7' : '#fef3c7',
-              color: isPaid ? '#15803d' : '#b45309',
-              fontSize: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 16px',
-            }}
-          >
-            {isPaid ? '✓' : '⏱️'}
-          </div>
+    <div className="fc-shell">
+      <BookingHeader mode="booked" />
 
-          <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: '0 0 8px' }}>
-            {isPaid ? 'Booking Confirmed & Dispatched' : 'Payment Processing'}
+      <main className="fc-booked-main">
+        {/* Hero Confirmation */}
+        <div className="fc-booked-hero">
+          <span className={`fc-booked-badge ${!isPaid ? 'is-pending' : ''}`}>
+            {isPaid ? (
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#15803D"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            ) : (
+              <svg
+                width="30"
+                height="30"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#B45309"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            )}
+          </span>
+
+          <h1 className="fc-booked-title">
+            {isPaid ? "You're booked" : 'Payment pending'}
           </h1>
 
-          <p style={{ color: '#64748b', fontSize: '15px', margin: 0 }}>
-            Thank you, <strong>{booking.customerName}</strong>. Your transfer has been registered.
+          <p className="fc-booked-sub">
+            Booking ref <strong style={{ color: '#0F172A' }}>{booking.referenceNumber}</strong>
+            <br />
+            {isPaid
+              ? booking.customerEmail
+                ? `Confirmation sent to ${booking.customerEmail}`
+                : 'Confirmation sent to your email'
+              : 'Waiting for payment confirmation'}
           </p>
+        </div>
 
-          {/* Reference pill */}
-          <div
-            style={{
-              display: 'inline-block',
-              marginTop: '16px',
-              background: '#f8fafc',
-              border: '2px dashed #cbd5e1',
-              borderRadius: '8px',
-              padding: '8px 18px',
-              fontFamily: 'monospace',
-              fontSize: '16px',
-              fontWeight: 700,
-              color: '#0f172a',
-              letterSpacing: '0.04em',
-            }}
-          >
-            Booking Ref: {booking.referenceNumber}
+        {/* Trip Summary Card */}
+        <div className="fc-booked-card">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 700 }}>
+              {formatShortDate(booking.pickupDate)} · {booking.pickupTime}
+            </span>
+            <span style={{ fontSize: '14px', color: '#475569' }}>
+              {booking.pickupAddress} → {booking.destinationAddress}
+            </span>
+            {booking.isReturn && booking.returnDate && (
+              <span style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
+                Return: {formatShortDate(booking.returnDate)} · {booking.returnTime}
+              </span>
+            )}
           </div>
 
-          {/* Test Submission Notice */}
-          {booking.paymentMethod === 'TEST_BYPASS' && (
-            <div
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              paddingTop: '12px',
+              borderTop: '1px solid #E2E8F0',
+              fontSize: '14px',
+            }}
+          >
+            <span style={{ color: '#475569' }}>
+              {formatCarLabel(booking)} · {booking.passengers}{' '}
+              {booking.passengers === 1 ? 'passenger' : 'passengers'}
+            </span>
+            <span style={{ fontWeight: 700 }}>
+              £{formatPrice(booking.fare)} {isPaid ? 'paid' : 'due'}
+            </span>
+          </div>
+        </div>
+
+        {/* What happens next */}
+        <section className="fc-booked-steps">
+          <h2 className="fc-booked-steps-title">What happens next</h2>
+
+          <div className="fc-booked-step-row">
+            <span className="fc-booked-step-num">1</span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 600 }}>
+                {isAirportPickup ? 'We track your flight' : 'Confirmed in dispatch'}
+              </span>
+              <span style={{ fontSize: '13px', lineHeight: 1.45, color: '#64748B' }}>
+                {isAirportPickup
+                  ? 'Early or late, your pickup time moves with it'
+                  : 'Your journey is scheduled with our 24/7 dispatch team'}
+              </span>
+            </span>
+          </div>
+
+          <div className="fc-booked-step-row">
+            <span className="fc-booked-step-num">2</span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 600 }}>
+                Your driver&apos;s details by text
+              </span>
+              <span style={{ fontSize: '13px', lineHeight: 1.45, color: '#64748B' }}>
+                Name, car and number plate before pickup
+              </span>
+            </span>
+          </div>
+
+          <div className="fc-booked-step-row">
+            <span className="fc-booked-step-num">3</span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 600 }}>{step3Title}</span>
+              <span style={{ fontSize: '13px', lineHeight: 1.45, color: '#64748B' }}>
+                {step3Body}
+              </span>
+            </span>
+          </div>
+        </section>
+
+        {/* Action Buttons */}
+        <div className="fc-booked-actions">
+          <button
+            type="button"
+            onClick={() => downloadBookingCalendar(booking)}
+            className="fc-booked-secondary-btn"
+          >
+            Add to calendar
+          </button>
+          <a
+            href={`https://wa.me/447407657124?text=${whatsappText}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="fc-booked-secondary-btn"
+          >
+            WhatsApp us
+          </a>
+        </div>
+
+        <Link href={returnHref} className="fc-booked-return-link">
+          {booking.isReturn ? 'Book another journey' : 'Book your return journey'}
+        </Link>
+
+        {/* Subtle Resend Email Utility */}
+        {isPaid && (
+          <div style={{ textAlign: 'center', fontSize: '13px', color: '#64748B' }}>
+            <button
+              type="button"
+              onClick={handleResendEmail}
+              disabled={isResending}
               style={{
-                marginTop: '16px',
-                padding: '12px 16px',
-                borderRadius: '10px',
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                color: '#1e40af',
+                background: 'transparent',
+                border: 0,
+                color: '#64748B',
+                textDecoration: 'underline',
                 fontSize: '13px',
-                lineHeight: '1.5',
-                textAlign: 'left',
+                cursor: isResending ? 'wait' : 'pointer',
               }}
             >
-              <strong>🧪 Test Submission Mode:</strong> No real payment was charged. Confirmation email receipt has been dispatched to <strong>{booking.customerEmail}</strong> and job synced to TBMS ({booking.tbmsStatus === 'SYNCED' ? (booking.tbmsJobReference ? `Job #${booking.tbmsJobReference}` : 'Allocated') : 'Alerted'}).
-            </div>
-          )}
-        </div>
-
-        {/* Live System Status Badges */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '12px',
-            marginBottom: '28px',
-          }}
-        >
-          <div
-            style={{
-              background: isPaid ? '#f0fdf4' : '#fffbeb',
-              border: `1px solid ${isPaid ? '#bbf7d0' : '#fde68a'}`,
-              borderRadius: '10px',
-              padding: '12px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
-            <span style={{ fontSize: '20px' }}>{isPaid ? '💳' : '⏳'}</span>
-            <div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-                Payment Status
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: isPaid ? '#15803d' : '#b45309' }}>
-                {isPaid
-                  ? booking.paymentMethod === 'TEST_BYPASS'
-                    ? 'Test Booking (Confirmed)'
-                    : 'Paid in Full via Stripe'
-                  : 'Awaiting Confirmation'}
-              </div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              background: booking.tbmsStatus === 'SYNCED' ? '#f0fdf4' : '#f8fafc',
-              border: `1px solid ${booking.tbmsStatus === 'SYNCED' ? '#bbf7d0' : '#e2e8f0'}`,
-              borderRadius: '10px',
-              padding: '12px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
-            <span style={{ fontSize: '20px' }}>🚖</span>
-            <div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-                Dispatch Allocation
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: booking.tbmsStatus === 'SYNCED' ? '#15803d' : '#334155' }}>
-                {booking.tbmsStatus === 'SYNCED'
-                  ? `Live Job Ref: ${booking.tbmsJobReference || 'Dispatched'}`
-                  : 'Flame Cars Operations Alerted'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Itinerary Details */}
-        <div
-          style={{
-            border: '1px solid #e2e8f0',
-            borderRadius: '12px',
-            overflow: 'hidden',
-            marginBottom: '24px',
-          }}
-        >
-          <div style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>
-            Journey &amp; Vehicle Summary
-          </div>
-
-          <div style={{ padding: '18px', display: 'grid', gridTemplateColumns: '1fr', gap: '14px', fontSize: '14px' }}>
-            <div>
-              <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>PICKUP LOCATION</span>
-              <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.pickupAddress}</span>
-            </div>
-
-            <div>
-              <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>DESTINATION</span>
-              <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.destinationAddress}</span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>
-                  {booking.isReturn ? 'OUTBOUND DATE & TIME' : 'DATE & TIME'}
-                </span>
-                <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.pickupDate} at {booking.pickupTime}</span>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>VEHICLE CATEGORY</span>
-                <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.vehicleName}</span>
-              </div>
-            </div>
-
-            {booking.isReturn && booking.returnDate && (
-              <div
-                style={{
-                  background: '#fffaf5',
-                  border: '1px solid #fed7aa',
-                  borderRadius: '8px',
-                  padding: '12px',
-                }}
-              >
-                <span style={{ color: '#c2410c', display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
-                  🔄 RETURN JOURNEY
-                </span>
-                <div style={{ color: '#0f172a', fontWeight: 600 }}>
-                  {booking.returnDate} at {booking.returnTime}
-                </div>
-                <div style={{ color: '#475569', fontSize: '13px', marginTop: '2px' }}>
-                  {booking.destinationAddress} ➔ {booking.pickupAddress}
-                </div>
-                {booking.returnFlightNumber && (
-                  <div style={{ color: '#0284c7', fontSize: '13px', fontWeight: 600, marginTop: '4px' }}>
-                    Return Flight: {booking.returnFlightNumber}
-                  </div>
-                )}
-                {booking.tbmsReturnJobReference && (
-                  <div style={{ color: '#15803d', fontSize: '12px', fontWeight: 600, marginTop: '4px' }}>
-                    Return TBMS Job Ref: #{booking.tbmsReturnJobReference}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>PASSENGER REQUIREMENTS</span>
-                <span style={{ color: '#0f172a' }}>{booking.passengers} Passengers · {booking.luggage} Bags</span>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>
-                  {!isPaid
-                    ? 'AMOUNT DUE'
-                    : booking.paymentMethod === 'TEST_BYPASS'
-                    ? 'TEST BOOKING FARE (NOT CHARGED)'
-                    : 'TOTAL AMOUNT PAID'}
-                </span>
-                <span style={{ color: '#ed6b24', fontWeight: 800, fontSize: '16px' }}>£{booking.fare.toFixed(2)}</span>
-              </div>
-            </div>
-
-            {booking.flightNumber && (
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>FLIGHT NUMBER</span>
-                <span style={{ color: '#0f172a', fontWeight: 600 }}>{booking.flightNumber}</span>
-              </div>
-            )}
-
-            {booking.notes && (
-              <div>
-                <span style={{ color: '#64748b', display: 'block', fontSize: '12px', fontWeight: 600 }}>DRIVER NOTES</span>
-                <span style={{ color: '#0f172a' }}>{booking.notes}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Email Receipt Notification & Resend Box (shown only once paid/confirmed) */}
-        {isPaid ? (
-          <div
-            style={{
-              background: '#ffffff',
-              border: '1px solid #fed7aa',
-              borderRadius: '12px',
-              padding: '16px 20px',
-              marginBottom: '24px',
-              boxShadow: '0 2px 8px rgba(234, 88, 12, 0.05)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-              <div style={{ flex: '1 1 300px' }}>
-                <div style={{ fontWeight: 700, fontSize: '14px', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>✉️</span> Customer Booking Confirmation
-                </div>
-                <div style={{ fontSize: '13px', color: '#4b5563', marginTop: '4px' }}>
-                  Dispatched to <strong>{booking.customerEmail}</strong>. Please check your <strong>Inbox</strong> and <strong>Spam/Junk</strong> folder.
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleResendEmail}
-                disabled={isResending}
-                style={{
-                  background: '#ea580c',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '8px 16px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: isResending ? 'not-allowed' : 'pointer',
-                  opacity: isResending ? 0.7 : 1,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                {isResending ? 'Sending...' : '✉️ Resend Confirmation Email'}
-              </button>
-            </div>
-
+              {isResending ? 'Resending confirmation email…' : 'Resend confirmation email'}
+            </button>
             {resendStatus && (
               <div
                 style={{
-                  marginTop: '12px',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  background: resendStatus.success ? '#f0fdf4' : '#fef2f2',
-                  border: `1px solid ${resendStatus.success ? '#bbf7d0' : '#fecaca'}`,
-                  color: resendStatus.success ? '#166534' : '#991b1b',
+                  marginTop: '8px',
+                  fontSize: '12px',
+                  color: resendStatus.success ? '#15803D' : '#DC2626',
                 }}
               >
-                {resendStatus.success ? '✓ ' : '⚠️ '}
                 {resendStatus.message}
               </div>
             )}
           </div>
-        ) : (
-          <div
-            style={{
-              background: '#fffbeb',
-              border: '1px solid #fde68a',
-              borderRadius: '12px',
-              padding: '16px 20px',
-              marginBottom: '24px',
-              fontSize: '13px',
-              color: '#92400e',
-              lineHeight: 1.5,
-            }}
-          >
-            <strong>⏳ Payment Pending:</strong> No payment has been received yet for this booking. Your confirmation email will be dispatched and your driver allocated as soon as payment is completed.
-          </div>
         )}
-
-        {/* Next Steps Guidance */}
-        <div
-          style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '10px',
-            padding: '16px',
-            fontSize: '13px',
-            color: '#475569',
-            lineHeight: '1.6',
-            marginBottom: '28px',
-          }}
-        >
-          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '6px' }}>What happens next?</strong>
-          {isPaid ? (
-            <>
-              • A booking confirmation receipt has been sent to <strong>{booking.customerEmail}</strong>.<br />
-              • Your chauffeur will be assigned prior to your journey, and you will receive an SMS notification with driver name, contact number, and vehicle registration.<br />
-            </>
-          ) : (
-            <>
-              • Complete your card payment to confirm this reservation and dispatch a licensed chauffeur.<br />
-            </>
-          )}
-          • For airport pickups, our dispatch team monitors flight arrivals in real-time. 45 minutes complimentary waiting time starts from flight landing time.<br />
-          • Need to make adjustments? Call our 24/7 team on <a href="tel:02034008257" style={{ color: '#ed6b24', fontWeight: 700 }}>020 3400 8257</a> quoting <strong>{booking.referenceNumber}</strong>.
-        </div>
-
-        {/* Buttons */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '12px' }}>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            style={{
-              background: '#f1f5f9',
-              color: '#334155',
-              padding: '12px 20px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              fontWeight: 600,
-              fontSize: '14px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            🖨️ Print Receipt
-          </button>
-
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <Link
-              href="/book"
-              style={{
-                background: '#ed6b24',
-                color: '#ffffff',
-                padding: '12px 22px',
-                borderRadius: '8px',
-                textDecoration: 'none',
-                fontWeight: 700,
-                fontSize: '14px',
-                display: 'inline-block',
-              }}
-            >
-              Book Another Journey →
-            </Link>
-          </div>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
